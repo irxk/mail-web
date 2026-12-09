@@ -33,4 +33,3 @@ export default async function LoginPage() {
   );
 }
 
-export const preferredRegion = "nrt1";

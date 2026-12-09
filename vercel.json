@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["nrt1"],
   "crons": [
     {
       "path": "/api/cron/cleanup-noreply",

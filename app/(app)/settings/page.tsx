@@ -3,6 +3,8 @@ import { DatabaseRequired } from "@/components/shell/database-required";
 import { getRepository, isDatabaseConfigured, isDemoMode } from "@/lib/db";
 import { loadAppSettings } from "@/lib/settings/load";
 
+export const runtime = "edge";
+
 export const metadata = { title: "設定" };
 
 export default async function SettingsPage() {

@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 import { filterRulePatchSchema } from "@/lib/settings/schema";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 interface RouteContext {
@@ -50,4 +50,3 @@ export async function DELETE(request: Request, context: RouteContext) {
   return apiOk({ deleted: true });
 }
 
-export const preferredRegion = "nrt1";

@@ -1,7 +1,7 @@
 import { ATTACHMENT_BUCKET, getSupabaseAdmin, hasSupabaseConfig } from "@/lib/supabase/client";
 
 interface MemoryAttachment {
-  data: Buffer;
+  data: Uint8Array;
   contentType: string;
   createdAt: number;
 }
@@ -27,7 +27,7 @@ function memoryStore(): Map<string, MemoryAttachment> {
 
 export async function putAttachment(
   path: string,
-  data: Buffer,
+  data: Uint8Array,
   contentType: string,
 ): Promise<boolean> {
   if (hasSupabaseConfig()) {
@@ -50,7 +50,7 @@ export async function putAttachment(
 }
 
 export type AttachmentReadResult =
-  | { kind: "data"; data: Buffer; contentType: string }
+  | { kind: "data"; data: Uint8Array; contentType: string }
   | { kind: "url"; url: string };
 
 export async function readAttachment(path: string): Promise<AttachmentReadResult | null> {
@@ -75,6 +75,6 @@ export function attachmentPath(emailId: string, filename: string): string {
 }
 
 /** Demo seed helper — never touches Supabase Storage. */
-export function putDemoAttachment(path: string, data: Buffer, contentType: string): void {
+export function putDemoAttachment(path: string, data: Uint8Array, contentType: string): void {
   memoryStore().set(path, { data, contentType, createdAt: Date.now() });
 }

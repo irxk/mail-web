@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 import { filterRuleInputSchema } from "@/lib/settings/schema";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
@@ -31,4 +31,3 @@ export async function POST(request: Request) {
   return apiOk({ rule }, 201);
 }
 
-export const preferredRegion = "nrt1";

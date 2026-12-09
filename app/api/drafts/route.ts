@@ -8,7 +8,7 @@ import { draftSchema } from "@/lib/settings/schema";
 import { newId, nowIso, snippetFrom, textToHtml } from "@/lib/utils";
 import type { EmailRecord } from "@/lib/types";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 /** Create or update a draft. Autosave calls this with the returned id. */
@@ -101,4 +101,3 @@ export async function POST(request: Request) {
   return apiOk({ id: saved.id });
 }
 
-export const preferredRegion = "nrt1";

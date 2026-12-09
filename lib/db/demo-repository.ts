@@ -465,9 +465,8 @@ function initState(): DemoState {
   const emails = buildSeedEmails();
   putDemoAttachment(
     "demo/invoice-2026-11.txt",
-    Buffer.from(
+    new TextEncoder().encode(
       "Sena Mail — Demo invoice\n\nPlan: Pro (monthly)\nAmount: ¥1,200\nDate: 2026-11-30\n\nThis is a demo attachment.",
-      "utf8",
     ),
     "text/plain",
   );

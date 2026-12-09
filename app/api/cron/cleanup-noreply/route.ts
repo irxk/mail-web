@@ -50,4 +50,3 @@ export async function POST(request: Request) {
   return apiOk({ cleanup: result });
 }
 
-export const preferredRegion = "nrt1";

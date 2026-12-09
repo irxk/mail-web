@@ -2,7 +2,7 @@ import { apiOk } from "@/lib/api";
 import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
@@ -16,4 +16,3 @@ export async function GET(request: Request) {
   return apiOk({ entries });
 }
 
-export const preferredRegion = "nrt1";

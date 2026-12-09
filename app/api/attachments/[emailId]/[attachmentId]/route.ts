@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 import { readAttachment } from "@/lib/storage";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 interface RouteContext {
@@ -62,4 +62,3 @@ export async function GET(request: Request, context: RouteContext) {
   });
 }
 
-export const preferredRegion = "nrt1";

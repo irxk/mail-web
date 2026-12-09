@@ -5,7 +5,7 @@ import { isDemoMode } from "@/lib/db";
 import { loadAppSettings, saveSettingsSection, zodErrorMessage } from "@/lib/settings/load";
 import { settingsPatchSchema } from "@/lib/settings/schema";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
@@ -35,4 +35,3 @@ export async function PUT(request: Request) {
   }
 }
 
-export const preferredRegion = "nrt1";
