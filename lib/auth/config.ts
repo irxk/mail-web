@@ -2,6 +2,8 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { isAllowedEmail, FALLBACK_ALLOWED_EMAIL } from "@/lib/auth/allowlist";
 
+const authSecret = process.env.AUTH_SECRET?.trim() || undefined;
+
 /**
  * Auth.js (NextAuth v5).
  *
@@ -22,7 +24,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   secret:
-    process.env.AUTH_SECRET ??
+    authSecret ??
     (process.env.NODE_ENV !== "production" ? "sena-mail-local-dev-secret" : undefined),
   trustHost: true,
   session: {

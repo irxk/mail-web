@@ -28,3 +28,16 @@ export function isAllowedEmail(email: string | null | undefined): boolean {
 export function isDevAuthBypass(): boolean {
   return process.env.AUTH_DEV_BYPASS === "true" && process.env.NODE_ENV !== "production";
 }
+
+/**
+ * Auth.js cannot issue sessions without these three values. Checked by the
+ * middleware, the login page and `/api/health` so a missing Vercel env var
+ * shows a setup screen instead of a `MissingSecret` crash.
+ */
+export function isAuthConfigured(): boolean {
+  return Boolean(
+    process.env.AUTH_SECRET?.trim() &&
+      process.env.AUTH_GOOGLE_ID?.trim() &&
+      process.env.AUTH_GOOGLE_SECRET?.trim(),
+  );
+}

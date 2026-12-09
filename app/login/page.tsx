@@ -1,11 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AuthRequired } from "@/components/auth/auth-required";
 import { getAuthorizedUser } from "@/lib/auth/guard";
+import { isAuthConfigured } from "@/lib/auth/allowlist";
 import { LoginPanel } from "@/components/auth/login-panel";
 
 export const metadata = { title: "サインイン" };
+// Auth configuration is read from the runtime environment, so this page must
+// never be cached with a build-time decision baked in.
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
+  if (process.env.NODE_ENV === "production" && !isAuthConfigured()) {
+    return <AuthRequired />;
+  }
+
   const user = await getAuthorizedUser();
   if (user) redirect("/mail/inbox");
 

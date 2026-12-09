@@ -321,6 +321,22 @@ ignored in production builds, so demo data can never appear on the live site.
 Expected while running `npm run dev` with `DEMO_MODE=true`. The badge never
 appears in a production build.
 
+### `MissingSecret` in Vercel logs
+
+Vercel の本番環境に `AUTH_SECRET` がありません（または空文字）。
+
+1. `openssl rand -base64 32` で値を生成する。
+2. Vercel → Project → **Settings → Environment Variables** で
+   `AUTH_SECRET` を **Production** に追加する。
+   Development にだけ追加しても本番には効きません。
+3. 同じ画面で `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` /
+   `ALLOWED_GOOGLE_EMAILS` も Production に入っていることを確認する。
+4. **Deployments → 最新 → Redeploy**。環境変数の変更は既存デプロイへ
+   自動反映されません。
+
+設定が不足している場合、ログイン画面は `認証が未設定です` を表示し、
+`/api/health` は `authConfigured: false` を返します（500 エラーの連発を防ぎます）。
+
 ### Sign-in loops or `Configuration` error
 
 - Redirect URI must match exactly, including scheme and `/api/auth/callback/google`.

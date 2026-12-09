@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth/config";
-import { isAllowedEmail, isDevAuthBypass } from "@/lib/auth/allowlist";
+import { isAllowedEmail, isAuthConfigured, isDevAuthBypass } from "@/lib/auth/allowlist";
 
 const PUBLIC_PREFIXES = [
   "/login",
@@ -15,7 +15,7 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-export default auth((request) => {
+const authMiddleware = auth((request) => {
   const { pathname, search } = request.nextUrl;
 
   if (isPublic(pathname)) {
@@ -47,6 +47,31 @@ export default auth((request) => {
 
   return NextResponse.next();
 });
+
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  // A local demo has no OAuth credentials; the server-side guard handles it.
+  if (isDevAuthBypass()) return NextResponse.next();
+
+  // Never invoke Auth.js without a secret: it throws MissingSecret on every
+  // request. Public routes (login, health, webhooks, cron) stay available and
+  // everything else is bounced to /login, which explains the missing config.
+  if (!isAuthConfigured()) {
+    const { pathname } = request.nextUrl;
+    if (isPublic(pathname)) return NextResponse.next();
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ ok: false, error: "auth_not_configured" }, { status: 500 });
+    }
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // The Auth.js wrapper is typed for route handlers, but its runtime signature
+  // is the standard middleware `(request, event)` pair.
+  const runAuth = authMiddleware as unknown as (
+    request: NextRequest,
+    event: NextFetchEvent,
+  ) => ReturnType<typeof NextResponse.next>;
+  return runAuth(request, event);
+}
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)"],
