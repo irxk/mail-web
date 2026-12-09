@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+@theme {
+  --color-line: #e4e4e7;
+  --color-hover: #fafafa;
+  --color-selected: #f4f4f5;
+  --color-ink: #18181b;
+  --color-muted: #71717a;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --line: #e4e4e7;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  background: #ffffff;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #18181b;
+  font-family: var(--font-sans);
+  font-feature-settings: "palt" 1;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+::before,
+::after {
+  border-color: var(--line);
+}
+
+::selection {
+  background: #e4e4e7;
+  color: #18181b;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #a1a1aa;
+}
+
+:focus-visible {
+  outline: 1px solid #18181b;
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d8 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e4e4e7;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d4d4d8;
+}
+
+/* ── Mail body (sanitised HTML) ─────────────────────────── */
+.mail-body {
+  font-size: 14.5px;
+  line-height: 1.8;
+  color: #27272a;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mail-body p,
+.mail-body div {
+  margin: 0 0 0.9em;
+}
+
+.mail-body p:last-child,
+.mail-body div:last-child {
+  margin-bottom: 0;
+}
+
+.mail-body h1,
+.mail-body h2,
+.mail-body h3,
+.mail-body h4 {
+  color: #18181b;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 1.4em 0 0.6em;
+  letter-spacing: -0.02em;
+}
+
+.mail-body h1 {
+  font-size: 1.3em;
+}
+.mail-body h2 {
+  font-size: 1.18em;
+}
+.mail-body h3 {
+  font-size: 1.06em;
+}
+
+.mail-body a {
+  color: #18181b;
+  text-decoration: underline;
+  text-decoration-color: #d4d4d8;
+  text-underline-offset: 3px;
+}
+
+.mail-body a:hover {
+  text-decoration-color: #18181b;
+}
+
+.mail-body ul,
+.mail-body ol {
+  margin: 0.4em 0 1em;
+  padding-left: 1.4em;
+}
+
+.mail-body ul {
+  list-style: disc;
+}
+.mail-body ol {
+  list-style: decimal;
+}
+
+.mail-body li {
+  margin: 0.25em 0;
+}
+
+.mail-body blockquote {
+  border-left: 1px solid #e4e4e7;
+  color: #71717a;
+  margin: 1em 0;
+  padding: 0.1em 0 0.1em 1em;
+}
+
+.mail-body pre,
+.mail-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.mail-body pre {
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 4px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.mail-body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1em 0;
+  font-size: 0.95em;
+}
+
+.mail-body th,
+.mail-body td {
+  border: 1px solid #e4e4e7;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.mail-body th {
+  font-weight: 600;
+  background: #fafafa;
+}
+
+.mail-body hr {
+  border: 0;
+  border-top: 1px solid #e4e4e7;
+  margin: 1.5em 0;
+}
+
+.mail-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Utility: hide scrollbar while keeping scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

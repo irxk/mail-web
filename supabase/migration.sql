@@ -1,0 +1,163 @@
+-- ─────────────────────────────────────────────────────────────
+--  Sena Mail — Supabase schema
+--  Run in Supabase SQL Editor (or `supabase db push`).
+--  All access goes through the server using the service role key,
+--  so RLS is enabled with no public policies.
+-- ─────────────────────────────────────────────────────────────
+
+create extension if not exists pgcrypto;
+
+-- ── Emails ───────────────────────────────────────────────────
+create table if not exists public.emails (
+  id                text primary key,
+  thread_id         text not null,
+  mailbox           text not null,
+  folder            text not null default 'inbox'
+                    check (folder in ('inbox', 'sent', 'drafts', 'spam', 'trash')),
+  direction         text not null default 'inbound'
+                    check (direction in ('inbound', 'outbound')),
+  status            text not null default 'received'
+                    check (status in ('received', 'queued', 'sent', 'failed')),
+
+  from_address      text not null,
+  from_name         text,
+  to_addresses      jsonb not null default '[]'::jsonb,
+  cc_addresses      jsonb not null default '[]'::jsonb,
+  bcc_addresses     jsonb not null default '[]'::jsonb,
+  reply_to          text,
+
+  subject           text not null default '',
+  snippet           text not null default '',
+  text_body         text not null default '',
+  html_body         text not null default '',
+
+  is_read           boolean not null default false,
+  is_starred        boolean not null default false,
+  is_draft          boolean not null default false,
+
+  spam_score        integer not null default 0,
+  spam_reasons      jsonb not null default '[]'::jsonb,
+  auth_results      jsonb,
+
+  tags              jsonb not null default '[]'::jsonb,
+  plus_tag          text,
+  attachments       jsonb not null default '[]'::jsonb,
+
+  message_id        text,
+  in_reply_to       text,
+  references_list   jsonb not null default '[]'::jsonb,
+
+  received_at       timestamptz not null default now(),
+  sent_at           timestamptz,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  trashed_at        timestamptz,
+  delete_after      timestamptz,
+
+  raw_headers       jsonb,
+  resend_id         text,
+  error             text
+);
+
+create index if not exists emails_folder_received_idx
+  on public.emails (folder, received_at desc);
+create index if not exists emails_mailbox_folder_idx
+  on public.emails (mailbox, folder, received_at desc);
+create index if not exists emails_starred_idx
+  on public.emails (is_starred, received_at desc)
+  where is_starred = true;
+create index if not exists emails_thread_idx
+  on public.emails (thread_id, received_at asc);
+create index if not exists emails_message_id_idx
+  on public.emails (mailbox, message_id);
+create index if not exists emails_delete_after_idx
+  on public.emails (delete_after)
+  where delete_after is not null;
+create index if not exists emails_trashed_at_idx
+  on public.emails (trashed_at)
+  where trashed_at is not null;
+
+-- Optional full-text search over subject/body (the app also uses ILIKE).
+create index if not exists emails_search_idx
+  on public.emails
+  using gin (to_tsvector('simple', coalesce(subject, '') || ' ' || coalesce(snippet, '')));
+
+-- ── Filter rules ─────────────────────────────────────────────
+create table if not exists public.filter_rules (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null,
+  enabled     boolean not null default true,
+  match_mode  text not null default 'all' check (match_mode in ('all', 'any')),
+  conditions  jsonb not null default '{}'::jsonb,
+  actions     jsonb not null default '[]'::jsonb,
+  priority    integer not null default 100,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists filter_rules_priority_idx
+  on public.filter_rules (priority asc, created_at asc);
+
+-- ── Audit log ────────────────────────────────────────────────
+create table if not exists public.audit_logs (
+  id          uuid primary key default gen_random_uuid(),
+  type        text not null,
+  actor       text not null,
+  ip          text,
+  user_agent  text,
+  detail      jsonb not null default '{}'::jsonb,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists audit_logs_created_idx
+  on public.audit_logs (created_at desc);
+create index if not exists audit_logs_type_actor_idx
+  on public.audit_logs (type, actor, created_at desc);
+
+-- ── Settings (one row per section) ───────────────────────────
+create table if not exists public.app_settings (
+  key         text primary key
+              check (key in ('mailboxes', 'spam', 'lifecycle', 'ui', 'routing')),
+  value       jsonb not null,
+  updated_at  timestamptz not null default now()
+);
+
+-- ── Autoreply cooldown ledger ────────────────────────────────
+create table if not exists public.autoreply_log (
+  id         bigserial primary key,
+  mailbox    text not null,
+  recipient  text not null,
+  sent_at    timestamptz not null default now()
+);
+
+create index if not exists autoreply_log_lookup_idx
+  on public.autoreply_log (mailbox, recipient, sent_at desc);
+
+-- ── Inbound webhook event ledger (optional, useful for debugging) ──
+create table if not exists public.webhook_events (
+  id          bigserial primary key,
+  status      text not null default 'received',
+  reason      text,
+  ip          text,
+  bytes       integer,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists webhook_events_created_idx
+  on public.webhook_events (created_at desc);
+
+-- ── Lock down public access ──────────────────────────────────
+-- The app uses the service role key, which bypasses RLS.
+-- No anon/authenticated policies = no direct client access.
+alter table public.emails          enable row level security;
+alter table public.filter_rules    enable row level security;
+alter table public.audit_logs      enable row level security;
+alter table public.app_settings    enable row level security;
+alter table public.autoreply_log   enable row level security;
+alter table public.webhook_events  enable row level security;
+
+-- ── Attachments bucket ───────────────────────────────────────
+-- Private bucket. The app uploads with the service role and serves
+-- downloads through signed URLs / a guarded route.
+insert into storage.buckets (id, name, public)
+values ('mail-attachments', 'mail-attachments', false)
+on conflict (id) do nothing;
