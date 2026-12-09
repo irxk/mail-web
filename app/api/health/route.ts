@@ -28,3 +28,5 @@ export async function GET() {
     },
   );
 }
+
+export const preferredRegion = "nrt1";

@@ -13,9 +13,38 @@ import { z } from "zod";
 
 export type SettingsSection = keyof AppSettings;
 
+/**
+ * Settings are read by the layout AND the page on every navigation. A short
+ * in-process cache (plus request-level dedupe) removes a Supabase round-trip
+ * without making edits feel stale: saving clears it immediately.
+ */
+const SETTINGS_TTL_MS = 10_000;
+let settingsCache: { at: number; value: StoredSettings } | null = null;
+let settingsInflight: Promise<StoredSettings> | null = null;
+
+export function clearSettingsCache(): void {
+  settingsCache = null;
+  settingsInflight = null;
+}
+
 export async function loadStoredSettings(): Promise<StoredSettings> {
-  const stored = await getRepository().listSettings();
-  return stored as StoredSettings;
+  const now = Date.now();
+  if (settingsCache && now - settingsCache.at < SETTINGS_TTL_MS) {
+    return settingsCache.value;
+  }
+  if (settingsInflight) return settingsInflight;
+
+  settingsInflight = getRepository()
+    .listSettings()
+    .then((stored) => {
+      settingsCache = { at: Date.now(), value: stored as StoredSettings };
+      return stored as StoredSettings;
+    })
+    .finally(() => {
+      settingsInflight = null;
+    });
+
+  return settingsInflight;
 }
 
 export async function loadAppSettings(): Promise<AppSettings> {
@@ -95,6 +124,7 @@ export function validateSection(section: SettingsSection, value: unknown): AppSe
 export async function saveSettingsSection(section: SettingsSection, value: unknown): Promise<void> {
   const parsed = validateSection(section, value);
   await getRepository().setSetting(section, parsed);
+  clearSettingsCache();
 }
 
 export function zodErrorMessage(error: unknown): string {

@@ -15,3 +15,5 @@ export async function GET(request: Request) {
   const entries = await getRepository().listAudit(limit, type || undefined);
   return apiOk({ entries });
 }
+
+export const preferredRegion = "nrt1";

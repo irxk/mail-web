@@ -47,8 +47,10 @@ seeded mail. No Google/Resend/Supabase keys are involved.
 1. Create a project at <https://supabase.com> (free tier).
 2. Open **SQL Editor** and run the entire [`supabase/migration.sql`](../supabase/migration.sql).
    This creates `emails`, `filter_rules`, `audit_logs`, `app_settings`,
-   `autoreply_log`, `webhook_events`, indexes, RLS and the private
-   `mail-attachments` bucket.
+   `autoreply_log`, `webhook_events`, indexes, RLS, `service_role` grants and
+   the private `mail-attachments` bucket.
+   For an older database created before the grants were added, run
+   [`supabase/fix-permissions.sql`](../supabase/fix-permissions.sql) once.
 3. Go to **Project Settings → API** and copy:
    - **Project URL** → `SUPABASE_URL`
    - **service_role** key → `SUPABASE_SERVICE_ROLE_KEY` (server-only — never
@@ -256,7 +258,13 @@ Defaults in `wrangler.toml`:
 4. Add the domain `mail.senaf.me` in **Settings → Domains** and create the CNAME
    Vercel asks for in Cloudflare DNS (set it to **DNS only**, grey cloud, so
    Vercel can issue TLS).
-5. Deploy.
+5. **Settings → Functions → Function Region** を **Tokyo (`nrt1`)** にする。
+   Supabase のプロジェクトが `ap-northeast-1` にあるため、米国 (`iad1`) の
+   ままだと DB アクセスが往復 200ms 以上になります。`vercel.json` と
+   各ルートの `preferredRegion = "nrt1"` でも指定済みですが、ダッシュボード
+   側の設定が最終的な既定値になります。Supabase が別リージョンなら、
+   同じリージョンに合わせてください。
+6. Deploy.
 
 ### Cron
 
@@ -336,6 +344,22 @@ Vercel の本番環境に `AUTH_SECRET` がありません（または空文字�
 
 設定が不足している場合、ログイン画面は `認証が未設定です` を表示し、
 `/api/health` は `authConfigured: false` を返します（500 エラーの連発を防ぎます）。
+
+### `Application error` after login / `permission denied for table emails`
+
+`service_role` にテーブル権限がありません（RLS のバイパスだけでは足りません）。
+Supabase → **SQL Editor** で [`supabase/fix-permissions.sql`](../supabase/fix-permissions.sql)
+を実行するか、次を実行してください。
+
+```sql
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+```
+
+同じファイルにはサイドバー集計用の `sena_mail_counts()` 関数も含まれます。
+ページ移動のたびに 10 本のクエリを投げていた箇所が 1 本になります。
+再デプロイは不要です。ページを再読み込みしてください。
 
 ### Sign-in loops or `Configuration` error
 

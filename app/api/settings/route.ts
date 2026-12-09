@@ -34,3 +34,5 @@ export async function PUT(request: Request) {
     return apiError("invalid_settings", 422, { message: zodErrorMessage(error) });
   }
 }
+
+export const preferredRegion = "nrt1";

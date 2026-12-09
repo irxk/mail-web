@@ -35,6 +35,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
     error: "/denied",
   },
+  events: {
+    // Audit once, at actual sign-in, instead of querying on every navigation.
+    async signIn({ user }) {
+      if (!user.email) return;
+      const actor = user.email;
+      void import("@/lib/audit")
+        .then((mod) =>
+          mod.recordAudit({
+            type: "auth.login",
+            actor,
+            ip: null,
+            userAgent: "next-auth",
+            detail: { provider: "google" },
+          }),
+        )
+        .catch(() => undefined);
+    },
+  },
   callbacks: {
     async signIn({ user, account, profile }) {
       if (!user.email) return false;

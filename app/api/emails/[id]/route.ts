@@ -145,3 +145,5 @@ export async function PATCH(request: Request, context: RouteContext) {
   const updated = await repo.updateEmail(email.id, patch);
   return apiOk({ email: updated });
 }
+
+export const preferredRegion = "nrt1";

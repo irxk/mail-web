@@ -61,3 +61,5 @@ export async function GET(request: Request, context: RouteContext) {
     },
   });
 }
+
+export const preferredRegion = "nrt1";

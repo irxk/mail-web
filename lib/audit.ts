@@ -33,23 +33,4 @@ export async function recordAuditForRequest(
   });
 }
 
-/**
- * One login audit per hour per account (JWT sessions don't expose a stable
- * session id, and logging on every render would be noise).
- */
-export async function recordLoginOnce(user: AuthorizedUser): Promise<void> {
-  try {
-    const repo = getRepository();
-    const last = await repo.lastAuditAt("auth.login", user.email);
-    if (last && Date.now() - new Date(last).getTime() < 60 * 60 * 1000) return;
-    await repo.logAudit({
-      type: "auth.login",
-      actor: user.email,
-      ip: null,
-      userAgent: "server session",
-      detail: { provider: "google" },
-    });
-  } catch (error) {
-    console.error("[audit] login log failed", error);
-  }
-}
+

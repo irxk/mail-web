@@ -68,3 +68,5 @@ export async function POST(request: Request) {
     return apiError("ingest_failed", 500, { demo: isDemoMode() });
   }
 }
+
+export const preferredRegion = "nrt1";

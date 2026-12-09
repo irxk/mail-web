@@ -285,6 +285,10 @@ function auditFromRow(row: Row): AuditLogEntry {
 
 function createRepository(): Repository {
   const db = () => getSupabaseAdmin();
+  // null = untried, false = RPC not installed yet (retry once a minute)
+  let countsRpcAvailable: boolean | null = null;
+  let countsRpcCheckedAt = 0;
+  const COUNTS_RPC_RETRY_MS = 60_000;
 
   return {
     kind: "supabase",
@@ -405,6 +409,35 @@ function createRepository(): Repository {
     },
 
     async getCounts() {
+      // One RPC (single table scan) instead of 10 parallel HEAD requests.
+      // Falls back to the legacy queries until supabase/fix-permissions.sql
+      // (which installs the function) has been applied.
+      const now = Date.now();
+      if (countsRpcAvailable !== false || now - countsRpcCheckedAt > COUNTS_RPC_RETRY_MS) {
+        countsRpcCheckedAt = now;
+        const rpc = await db().rpc("sena_mail_counts");
+        if (!rpc.error && rpc.data) {
+          countsRpcAvailable = true;
+          const raw = rpc.data as Record<string, unknown>;
+          const byMailbox = (raw.inboxByMailbox ?? {}) as Record<string, unknown>;
+          const counts: MailCounts = {
+            inbox: num(raw.inbox),
+            inboxByMailbox: {},
+            starred: num(raw.starred),
+            sent: num(raw.sent),
+            drafts: num(raw.drafts),
+            spam: num(raw.spam),
+            trash: num(raw.trash),
+          };
+          MAILBOXES.forEach((mailbox) => {
+            counts.inboxByMailbox[mailbox.address] = num(byMailbox[mailbox.address]);
+          });
+          return counts;
+        }
+        const code = (rpc.error as { code?: string } | null)?.code;
+        if (code === "PGRST202") countsRpcAvailable = false;
+      }
+
       const base = () => db().from("emails").select("id", { count: "exact", head: true });
       const [inbox, starred, sent, drafts, spam, trash, ...perMailbox] = await Promise.all([
         base().eq("folder", "inbox").eq("is_read", false),

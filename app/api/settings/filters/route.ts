@@ -30,3 +30,5 @@ export async function POST(request: Request) {
   });
   return apiOk({ rule }, 201);
 }
+
+export const preferredRegion = "nrt1";

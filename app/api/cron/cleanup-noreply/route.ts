@@ -49,3 +49,5 @@ export async function POST(request: Request) {
   const result = await runCleanup({ preview: false });
   return apiOk({ cleanup: result });
 }
+
+export const preferredRegion = "nrt1";

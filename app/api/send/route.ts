@@ -140,3 +140,5 @@ export async function POST(request: Request) {
 }
 
 export const maxDuration = 30;
+
+export const preferredRegion = "nrt1";

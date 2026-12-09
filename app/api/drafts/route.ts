@@ -100,3 +100,5 @@ export async function POST(request: Request) {
   const saved = await repo.insertEmail(record);
   return apiOk({ id: saved.id });
 }
+
+export const preferredRegion = "nrt1";

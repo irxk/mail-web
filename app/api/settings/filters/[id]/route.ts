@@ -49,3 +49,5 @@ export async function DELETE(request: Request, context: RouteContext) {
   });
   return apiOk({ deleted: true });
 }
+
+export const preferredRegion = "nrt1";
