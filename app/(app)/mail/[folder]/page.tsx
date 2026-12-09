@@ -36,23 +36,38 @@ export default async function MailFolderPage({ params, searchParams }: PageProps
   const addressParam = single(query.address);
   const address = addressParam && getMailbox(addressParam) ? normalizeEmail(addressParam) : null;
   const q = single(query.q).slice(0, 200);
+  const aiSearch = single(query.ai) === "1" && Boolean(q);
   const page = Math.max(1, Number.parseInt(single(query.page), 10) || 1);
 
   const settings = await loadAppSettings();
   const repo = getRepository();
-  const result = await repo.listEmails({
-    folder: folder as FolderView,
-    mailbox: address,
-    q: q || null,
-    page,
-    pageSize: settings.ui.pageSize,
-  });
+  const result =
+    aiSearch && q
+      ? await (async () => {
+          const [{ reserveAiCall }, { fallbackPlan, parseSearchPlan }] = await Promise.all([
+            import("@/lib/ai/usage"),
+            import("@/lib/ai/search"),
+          ]);
+          const reservation = await reserveAiCall(settings.ai, "interactive").catch(() => null);
+          const plan = reservation?.ok
+            ? await parseSearchPlan(q, settings.ai, { folder: folder as FolderView, mailbox: address })
+            : fallbackPlan(q, { folder: folder as FolderView, mailbox: address });
+          return repo.searchEmails({ ...plan, limit: settings.ui.pageSize });
+        })()
+      : await repo.listEmails({
+          folder: folder as FolderView,
+          mailbox: address,
+          q: q || null,
+          page,
+          pageSize: settings.ui.pageSize,
+        });
 
   return (
     <MailWorkspace
       folder={folder as FolderView}
       address={address}
       query={q}
+      aiSearch={aiSearch}
       page={page}
       pageSize={settings.ui.pageSize}
       density={settings.ui.density}

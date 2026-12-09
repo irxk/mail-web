@@ -26,7 +26,8 @@ export interface ComposerOpenOptions {
 export interface ComposerContextValue {
   isOpen: boolean;
   openNew: (options?: ComposerOpenOptions) => void;
-  openReply: (email: EmailRecord) => void;
+  openReply: (email: EmailRecord, options?: { text?: string }) => void;
+  openAiReply: (email: EmailRecord, text: string) => void;
   openNoreplyClose: (email: EmailRecord) => void;
   openDraft: (draft: EmailRecord) => void;
   close: () => void;

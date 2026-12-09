@@ -5,6 +5,7 @@ import {
   type MailboxMode,
 } from "@/config/mailboxes";
 import type {
+  AiSettings,
   AppSettings,
   LifecycleSettings,
   MailboxSettings,
@@ -89,12 +90,25 @@ export const DEFAULT_ROUTING_SETTINGS: RoutingSettings = {
   catchAll: { mode: "reject", target: null },
 };
 
+export const DEFAULT_AI_SETTINGS: AiSettings = {
+  enabled: true,
+  autoClassify: true,
+  autoDraftReplies: false,
+  learnStyle: true,
+  includeBodies: true,
+  language: "ja",
+  dailyLimit: 150,
+  backgroundDailyLimit: 200,
+  model: "gemini-2.5-flash",
+};
+
 export const DEFAULT_SETTINGS: AppSettings = {
   mailboxes: DEFAULT_MAILBOX_SETTINGS,
   spam: DEFAULT_SPAM_SETTINGS,
   lifecycle: DEFAULT_LIFECYCLE_SETTINGS,
   ui: DEFAULT_UI_SETTINGS,
   routing: DEFAULT_ROUTING_SETTINGS,
+  ai: DEFAULT_AI_SETTINGS,
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -141,6 +155,7 @@ export interface StoredSettings {
   lifecycle?: unknown;
   ui?: unknown;
   routing?: unknown;
+  ai?: unknown;
 }
 
 /** Layer DB-stored values over config defaults. */
@@ -151,6 +166,7 @@ export function resolveSettings(stored: StoredSettings | null | undefined): AppS
     lifecycle: deepMerge(DEFAULT_LIFECYCLE_SETTINGS, stored?.lifecycle),
     ui: deepMerge(DEFAULT_UI_SETTINGS, stored?.ui),
     routing: deepMerge(DEFAULT_ROUTING_SETTINGS, stored?.routing),
+    ai: deepMerge(DEFAULT_AI_SETTINGS, stored?.ai),
   };
 }
 

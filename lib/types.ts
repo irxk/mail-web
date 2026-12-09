@@ -188,6 +188,89 @@ export interface LifecycleSettings {
 
 export type ListDensity = "comfortable" | "compact";
 
+/* ── AI assistant ─────────────────────────────────────────────────────────── */
+
+export type AiCategory =
+  | "inquiry"
+  | "support"
+  | "invoice"
+  | "notification"
+  | "newsletter"
+  | "personal"
+  | "transaction"
+  | "spam"
+  | "other";
+
+export type AiPriority = "high" | "normal" | "low";
+export type AiSpamVerdict = "clean" | "suspicious" | "spam" | "phishing";
+
+export interface EmailAiInsight {
+  emailId: string;
+  summary: string;
+  keyPoints: string[];
+  tags: string[];
+  category: AiCategory;
+  priority: AiPriority;
+  language: string;
+  spamVerdict: AiSpamVerdict;
+  spamConfidence: number;
+  spamReasons: string[];
+  attachmentSummary: string | null;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiSettings {
+  enabled: boolean;
+  /** Classify and summarise new mail in the background. */
+  autoClassify: boolean;
+  /** Prepare a reply draft automatically for direct questions. */
+  autoDraftReplies: boolean;
+  /** Learn the owner's writing style from sent mail. */
+  learnStyle: boolean;
+  /** Allow message bodies and attachments to be sent to the AI provider. */
+  includeBodies: boolean;
+  /** Preferred language for summaries and drafts. */
+  language: string;
+  /** Requests per day for interactive use. */
+  dailyLimit: number;
+  /** Requests per day for automatic background work. */
+  backgroundDailyLimit: number;
+  /** Provider model id. */
+  model: string;
+}
+
+export interface AiSearchPlan {
+  keywords: string;
+  from: string | null;
+  subject: string | null;
+  mailbox: string | null;
+  folder: FolderView;
+  unreadOnly: boolean;
+  starredOnly: boolean;
+  hasAttachment: boolean;
+  dateFrom: string | null;
+  dateTo: string | null;
+  tags: string[];
+  limit: number;
+}
+
+export interface AiSearchResult {
+  plan: AiSearchPlan;
+  items: EmailSummary[];
+  total: number;
+}
+
+export interface AiUsage {
+  day: string;
+  interactive: number;
+  background: number;
+  tokensIn: number;
+  tokensOut: number;
+  quotaExceededAt: string | null;
+}
+
 export interface UiSettings {
   sendDelaySeconds: number;
   confirmExternal: boolean;
@@ -213,6 +296,7 @@ export interface AppSettings {
   lifecycle: LifecycleSettings;
   ui: UiSettings;
   routing: RoutingSettings;
+  ai: AiSettings;
 }
 
 /* ── Filters ──────────────────────────────────────────────── */

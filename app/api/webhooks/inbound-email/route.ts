@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { recordAudit } from "@/lib/audit";
 import { apiError, apiOk } from "@/lib/api";
 import { isDemoMode } from "@/lib/db";
@@ -8,6 +9,7 @@ import { verifyInboundWebhook } from "@/lib/webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const MAX_BODY = 30 * 1024 * 1024;
 
@@ -61,6 +63,22 @@ export async function POST(request: Request) {
 
   try {
     const result = await ingestInboundEmail(parsed.data);
+    if (result.status === "stored" && result.emailId) {
+      // AI classification runs after the worker gets its 200, so a slow model
+      // never delays mail delivery. The module is loaded only when a key exists.
+      const emailId = result.emailId;
+      const hasAiKey = Boolean(
+        process.env.GEMINI_API_KEY ||
+          process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+          process.env.GOOGLE_API_KEY,
+      );
+      if (hasAiKey) {
+        after(async () => {
+          const { classifyInboundEmail } = await import("@/lib/ai/background");
+          await classifyInboundEmail(emailId);
+        });
+      }
+    }
     return apiOk({ status: result.status, emailId: result.emailId, folder: result.folder });
   } catch (error) {
     console.error("[webhook] ingest failed", error);

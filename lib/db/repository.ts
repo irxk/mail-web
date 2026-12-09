@@ -1,7 +1,9 @@
 import type {
+  AiSearchPlan,
   AuditLogEntry,
   CleanupCandidate,
   CleanupQuery,
+  EmailAiInsight,
   EmailListQuery,
   EmailListResult,
   EmailRecord,
@@ -24,6 +26,8 @@ export interface Repository {
   readonly kind: "demo" | "supabase";
 
   listEmails(query: EmailListQuery): Promise<EmailListResult>;
+  /** Natural-language search with structured filters (AI assistant). */
+  searchEmails(plan: AiSearchPlan): Promise<EmailListResult>;
   getEmail(id: string): Promise<EmailRecord | null>;
   getThread(threadId: string): Promise<EmailRecord[]>;
   insertEmail(email: EmailRecord): Promise<EmailRecord>;
@@ -32,6 +36,10 @@ export interface Repository {
   deleteEmails(ids: string[]): Promise<number>;
   findByMessageId(mailbox: string, messageId: string): Promise<boolean>;
   findThreadIdByMessageId(mailbox: string, messageId: string): Promise<string | null>;
+
+  /** Cached AI analysis for one message. */
+  getEmailAi(emailId: string): Promise<EmailAiInsight | null>;
+  saveEmailAi(insight: EmailAiInsight): Promise<void>;
 
   getCounts(): Promise<MailCounts>;
   findCleanupCandidates(query: CleanupQuery): Promise<CleanupCandidate[]>;

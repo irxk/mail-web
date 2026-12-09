@@ -7,6 +7,7 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
 import { ToastProvider } from "@/components/shell/toast";
 import { ComposerProvider } from "@/components/compose/provider";
+import { AiProvider } from "@/components/ai/provider";
 
 export function AppShell({ data, children }: { data: AppData; children: React.ReactNode }) {
   return (
@@ -14,7 +15,9 @@ export function AppShell({ data, children }: { data: AppData; children: React.Re
       <AppDataProvider value={data}>
         <ToastProvider>
           <ComposerProvider>
-            <ShellLayout>{children}</ShellLayout>
+            <AiProvider>
+              <ShellLayout>{children}</ShellLayout>
+            </AiProvider>
           </ComposerProvider>
         </ToastProvider>
       </AppDataProvider>

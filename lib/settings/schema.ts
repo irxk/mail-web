@@ -73,12 +73,25 @@ export const routingSettingsSchema = z.object({
   }),
 });
 
+export const aiSettingsSchema = z.object({
+  enabled: z.boolean(),
+  autoClassify: z.boolean(),
+  autoDraftReplies: z.boolean(),
+  learnStyle: z.boolean(),
+  includeBodies: z.boolean(),
+  language: z.string().trim().min(2).max(16),
+  dailyLimit: z.number().int().min(0).max(2000),
+  backgroundDailyLimit: z.number().int().min(0).max(2000),
+  model: z.string().trim().min(2).max(120),
+});
+
 export const settingsSectionSchema = z.enum([
   "mailboxes",
   "spam",
   "lifecycle",
   "ui",
   "routing",
+  "ai",
 ]);
 
 export const settingsPatchSchema = z.object({

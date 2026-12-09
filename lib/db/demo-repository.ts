@@ -1,8 +1,10 @@
 import { MAILBOXES, NOREPLY_MAILBOX } from "@/config/mailboxes";
 import { putDemoAttachment } from "@/lib/storage";
 import type {
+  AiSearchPlan,
   AuditLogEntry,
   CleanupCandidate,
+  EmailAiInsight,
   EmailRecord,
   EmailSummary,
   FilterRule,
@@ -22,6 +24,7 @@ interface DemoState {
   rules: FilterRule[];
   audit: AuditLogEntry[];
   autoreplies: AutoreplyEntry[];
+  ai: Map<string, EmailAiInsight>;
 }
 
 const globalStore = globalThis as typeof globalThis & {
@@ -477,6 +480,7 @@ function initState(): DemoState {
     rules: buildSeedRules(),
     audit: buildSeedAudit(),
     autoreplies: [],
+    ai: new Map(),
   };
 }
 
@@ -522,6 +526,42 @@ function createRepository(): Repository {
       const start = (query.page - 1) * query.pageSize;
       const items = rows.slice(start, start + query.pageSize).map((email) => clone(toSummary(email)));
       return { items, total };
+    },
+
+    async searchEmails(plan) {
+      const rows = getState().emails.filter((email) => {
+        if (plan.folder === "starred") {
+          if (!email.isStarred || email.folder === "trash") return false;
+        } else if (email.folder !== plan.folder) {
+          return false;
+        }
+        if (plan.mailbox && email.mailbox !== plan.mailbox.toLowerCase()) return false;
+        if (plan.unreadOnly && email.isRead) return false;
+        if (plan.starredOnly && !email.isStarred) return false;
+        if (plan.hasAttachment && email.attachments.length === 0) return false;
+        if (plan.dateFrom && email.receivedAt < plan.dateFrom) return false;
+        if (plan.dateTo && email.receivedAt > plan.dateTo) return false;
+        if (plan.keywords.trim() && !matchesQuery(email, plan.keywords.trim())) return false;
+        if (
+          plan.subject &&
+          !email.subject.toLowerCase().includes(plan.subject.toLowerCase())
+        ) {
+          return false;
+        }
+        if (plan.from) {
+          const term = plan.from.toLowerCase();
+          if (
+            !email.from.address.toLowerCase().includes(term) &&
+            !(email.from.name ?? "").toLowerCase().includes(term)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+      rows.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+      const items = rows.slice(0, plan.limit).map((email) => clone(toSummary(email)));
+      return { items, total: rows.length };
     },
 
     async getEmail(id) {
@@ -596,6 +636,15 @@ function createRepository(): Repository {
             email.mailbox === mailbox.toLowerCase() && email.messageId === messageId,
         )?.threadId ?? null
       );
+    },
+
+    async getEmailAi(emailId) {
+      const insight = getState().ai.get(emailId);
+      return insight ? clone(insight) : null;
+    },
+
+    async saveEmailAi(insight) {
+      getState().ai.set(insight.emailId, clone(insight));
     },
 
     async getCounts() {

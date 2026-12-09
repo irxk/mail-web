@@ -2,6 +2,7 @@ import { MAILBOXES } from "@/config/mailboxes";
 import { getRepository } from "@/lib/db";
 import { resolveSettings, type StoredSettings } from "@/lib/settings/defaults";
 import {
+  aiSettingsSchema,
   lifecycleSettingsSchema,
   mailboxSettingsListSchema,
   routingSettingsSchema,
@@ -114,6 +115,8 @@ export function validateSection(section: SettingsSection, value: unknown): AppSe
       }
       return parsed;
     }
+    case "ai":
+      return aiSettingsSchema.parse(value);
     default: {
       const never: never = section;
       throw new Error(`Unknown settings section: ${String(never)}`);

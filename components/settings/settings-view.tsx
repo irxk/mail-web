@@ -10,6 +10,7 @@ import {
   Mail,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -23,6 +24,7 @@ import { LifecycleSection } from "@/components/settings/sections/lifecycle";
 import { InterfaceSection } from "@/components/settings/sections/interface";
 import { DataSection } from "@/components/settings/sections/data";
 import { AuditSection } from "@/components/settings/sections/audit";
+import { AiSection } from "@/components/settings/sections/ai";
 
 type TabKey =
   | "mailboxes"
@@ -30,6 +32,7 @@ type TabKey =
   | "spam"
   | "lifecycle"
   | "interface"
+  | "ai"
   | "data"
   | "audit";
 
@@ -39,6 +42,7 @@ const TABS: { key: TabKey; label: string; icon: typeof Mail }[] = [
   { key: "spam", label: "迷惑メール", icon: ShieldAlert },
   { key: "lifecycle", label: "データ保持", icon: Clock },
   { key: "interface", label: "操作・送信", icon: SlidersHorizontal },
+  { key: "ai", label: "Sena AI", icon: Sparkles },
   { key: "data", label: "バックアップ", icon: Database },
   { key: "audit", label: "監査ログ", icon: FileText },
 ];
@@ -209,6 +213,9 @@ export function SettingsView({
               ) : null}
               {tab === "interface" ? (
                 <InterfaceSection value={settings.ui} onSave={(value) => saveSection("ui", value)} />
+              ) : null}
+              {tab === "ai" ? (
+                <AiSection value={settings.ai} onSave={(value) => saveSection("ai", value)} />
               ) : null}
               {tab === "data" ? <DataSection /> : null}
               {tab === "audit" ? <AuditSection /> : null}

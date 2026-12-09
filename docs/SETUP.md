@@ -60,6 +60,20 @@ seeded mail. No Google/Resend/Supabase keys are involved.
 The app runs with RLS enabled and no public policies; the service role bypasses
 RLS on the server only.
 
+### AI assistant (optional, free tier)
+
+1. Get a free API key at <https://aistudio.google.com/apikey>.
+2. In **SQL Editor**, run [`supabase/ai.sql`](../supabase/ai.sql). It creates the
+   `email_ai` cache table used for summaries, tags and spam verdicts. Without it
+   the app still works, but analyses are not cached.
+3. Add `GEMINI_API_KEY` to Vercel (and `.env.local` for local testing).
+4. Open **Settings → Sena AI** and confirm the status shows `connected`.
+
+The assistant uses `gemini-2.5-flash` for interactive work and
+`gemini-2.5-flash-lite` for background classification. The app enforces daily
+request caps (defaults: 150 interactive / 200 background) and automatically
+pauses when the free quota is exhausted.
+
 ### Optional: verify tables
 
 ```sql
@@ -250,6 +264,9 @@ Defaults in `wrangler.toml`:
    SUPABASE_SERVICE_ROLE_KEY=...
    SUPABASE_ATTACHMENTS_BUCKET=mail-attachments
 
+   # Optional AI assistant (free Gemini tier)
+   GEMINI_API_KEY=...
+
    DEMO_MODE=false
    # Do NOT set AUTH_DEV_BYPASS in production.
    # DEMO_MODE is ignored in production regardless of its value.
@@ -315,6 +332,11 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
 - [ ] Export downloads JSON and EML ZIP; audit log shows `export.run`
 - [ ] Cleanup preview shows counts; execute moves/deletes as configured
 - [ ] Audit log records logins, sends, settings changes and cleanup
+- [ ] **AI** button in the topbar opens the assistant; it can search, summarise,
+      translate, tag and create a reply draft
+- [ ] Settings → Sena AI shows `connected`; the daily counters increase
+- [ ] New inbound mail gets an AI summary within a few seconds (background)
+- [ ] AI never sends mail: only drafts appear in **Drafts**
 
 ---
 
@@ -404,6 +426,24 @@ It is intentionally disabled when `NODE_ENV=production`. Use real Google OAuth.
 
 ---
 
+### AI says "未設定" / AI panel is empty
+
+`GEMINI_API_KEY` is missing in the production environment, or the deployment was
+not redeployed after adding it. Set it in **Settings → Environment Variables**
+for **Production**, then redeploy. Check `GET /api/ai/status` while signed in:
+`configured: true` means the key is visible to the server.
+
+If `supabase/ai.sql` has not been run, the assistant still answers, but insights
+are not cached and the inline summary block stays empty until you press **要約**
+again. Run the SQL once.
+
+### AI quota exceeded
+
+The free Gemini tier has per-minute and per-day limits. The app stops calling the
+provider for 30 minutes after a quota error and shows a Japanese notice. You can
+lower the daily caps in **Settings → Sena AI**, wait for the Pacific-time reset,
+or add billing to the Google project.
+
 ## 10. Free-tier notes
 
 - **Vercel Hobby**: 1 cron/day; serverless function duration is capped — exports
@@ -413,5 +453,8 @@ It is intentionally disabled when `NODE_ENV=production`. Use real Google OAuth.
 - **Resend Free**: 3,000 emails/month, 100/day — plenty for a personal domain.
 - **Cloudflare Email Routing**: free inbound routing; Workers Free includes
   100,000 requests/day.
+- **Google Gemini Free**: interactive and background models on the free tier.
+  Daily caps in **Settings → Sena AI** keep usage inside the free allowance;
+  no billing account is required.
 
 No paid add-ons are required.

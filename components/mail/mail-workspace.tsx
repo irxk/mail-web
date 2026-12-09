@@ -9,6 +9,7 @@ import { MAILBOXES, getMailbox } from "@/config/mailboxes";
 import { useAppData } from "@/components/shell/app-data";
 import { useToast } from "@/components/shell/toast";
 import { useComposer } from "@/components/compose/provider";
+import { useAi } from "@/components/ai/provider";
 import { MailDetail } from "@/components/mail/mail-detail";
 import { cn } from "@/lib/cn";
 import { formatListDate, folderLabel } from "@/lib/format";
@@ -18,6 +19,7 @@ interface WorkspaceProps {
   folder: FolderView;
   address: string | null;
   query: string;
+  aiSearch: boolean;
   page: number;
   pageSize: number;
   density: ListDensity;
@@ -43,6 +45,7 @@ export function MailWorkspace({
   folder,
   address,
   query,
+  aiSearch,
   page,
   pageSize,
   density,
@@ -56,6 +59,7 @@ export function MailWorkspace({
   const { counts } = useAppData();
   const { toast } = useToast();
   const composer = useComposer();
+  const { setContext: setAiContext } = useAi();
 
   const [list, setList] = useState<EmailSummary[]>(items);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -72,6 +76,15 @@ export function MailWorkspace({
   useEffect(() => {
     return () => abortRef.current?.abort();
   }, []);
+
+  useEffect(() => {
+    setAiContext({
+      emailId: selected?.id,
+      subject: selected?.subject,
+      folder,
+      mailbox: selected?.mailbox ?? address,
+    });
+  }, [address, folder, selected?.id, selected?.mailbox, selected?.subject, setAiContext]);
 
   const openEmail = useCallback(
     async (id: string) => {
@@ -321,6 +334,11 @@ export function MailWorkspace({
         {query ? (
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-hover px-4 py-2">
             <p className="min-w-0 truncate text-[10.5px] text-muted">
+              {aiSearch ? (
+                <span className="mr-1.5 rounded-[2px] border border-ink px-1 py-[1px] text-[8px] uppercase tracking-[0.08em] text-ink">
+                  ai search
+                </span>
+              ) : null}
               「{query}」の検索結果 — {total} 件
             </p>
             <Link
@@ -490,6 +508,22 @@ function MailRow({
   const displaySender = folder === "sent" || folder === "drafts" ? toLabel : fromLabel;
   const mailboxLocal = getMailbox(summary.mailbox)?.local ?? summary.mailbox;
   const compact = density === "compact";
+  const aiTags = summary.tags
+    .filter(
+      (tag) =>
+        tag.startsWith("ai:") &&
+        !tag.startsWith("ai:priority:") &&
+        !tag.startsWith("ai:spam:") &&
+        tag !== "ai:draft",
+    )
+    .slice(0, 2);
+  const aiHighPriority = summary.tags.includes("ai:priority:high");
+  const showMeta =
+    summary.plusTag ||
+    summary.hasAttachments ||
+    (folder === "spam" && summary.spamScore > 0) ||
+    aiTags.length > 0 ||
+    aiHighPriority;
 
   return (
     <div
@@ -567,8 +601,18 @@ function MailRow({
             {summary.snippet || " "}
           </p>
         ) : null}
-        {summary.plusTag || summary.hasAttachments || (folder === "spam" && summary.spamScore > 0) ? (
-          <div className="mt-1 flex items-center gap-2">
+        {showMeta ? (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {aiHighPriority ? (
+              <span className="rounded-[2px] border border-ink px-1 py-[1px] text-[8px] uppercase tracking-[0.06em] text-ink">
+                要対応
+              </span>
+            ) : null}
+            {aiTags.map((tag) => (
+              <span key={tag} className="text-[9px] text-zinc-400">
+                #{tag.slice(3)}
+              </span>
+            ))}
             {summary.plusTag ? (
               <span className="text-[9px] text-zinc-400">#{summary.plusTag}</span>
             ) : null}

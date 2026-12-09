@@ -53,6 +53,27 @@ export type AttachmentReadResult =
   | { kind: "data"; data: Uint8Array; contentType: string }
   | { kind: "url"; url: string };
 
+/** Always returns bytes (used by the AI worker for PDF/text parsing). */
+export async function downloadAttachment(
+  path: string,
+): Promise<{ data: Uint8Array; contentType: string } | null> {
+  const memory = memoryStore().get(path);
+  if (memory) return { data: memory.data, contentType: memory.contentType };
+
+  if (!hasSupabaseConfig()) return null;
+  try {
+    const { data, error } = await getSupabaseAdmin().storage.from(ATTACHMENT_BUCKET).download(path);
+    if (error || !data) return null;
+    const buffer = await data.arrayBuffer();
+    return {
+      data: new Uint8Array(buffer),
+      contentType: data.type || "application/octet-stream",
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function readAttachment(path: string): Promise<AttachmentReadResult | null> {
   const memory = memoryStore().get(path);
   if (memory) return { kind: "data", data: memory.data, contentType: memory.contentType };

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, isDemoMode } from "@/lib/db";
 import { getAllowedEmails, isAuthConfigured } from "@/lib/auth/allowlist";
+import { isAiConfigured } from "@/lib/ai/model";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export async function GET() {
       mode: demo ? "demo" : databaseConfigured ? "supabase" : "unconfigured",
       databaseConfigured,
       authConfigured,
+      aiConfigured: isAiConfigured(),
       allowlistConfigured: getAllowedEmails().length > 0,
       time: new Date().toISOString(),
     },

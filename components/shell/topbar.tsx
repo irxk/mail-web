@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Menu, Search, Settings } from "lucide-react";
+import { LogOut, Menu, Search, Settings, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/auth";
 import { useAppData } from "@/components/shell/app-data";
+import { useAi } from "@/components/ai/provider";
+import { cn } from "@/lib/cn";
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { user } = useAppData();
+  const { open: aiOpen, toggle: toggleAi } = useAi();
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
@@ -48,6 +51,16 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     router.push(term ? `${pathname}?q=${encodeURIComponent(term)}` : pathname);
   }
 
+  function submitAi() {
+    const term = query.trim();
+    if (!term) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("q", term);
+    params.set("ai", "1");
+    params.delete("page");
+    router.push(`${pathname}?${params.toString()}`);
+  }
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-white px-3 sm:gap-3 sm:px-4">
       <button
@@ -59,7 +72,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <Menu size={17} strokeWidth={1.5} />
       </button>
 
-      <form onSubmit={submit} className="relative min-w-0 flex-1 sm:max-w-[340px]">
+      <form onSubmit={submit} className="relative min-w-0 flex-1 sm:max-w-[380px]">
         <Search
           size={13}
           strokeWidth={1.5}
@@ -71,15 +84,47 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           aria-label="メールを検索"
-          placeholder="検索"
-          className="h-8 w-full rounded-[4px] border border-line bg-white pl-8 pr-8 text-[11.5px] text-ink outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-400"
+          placeholder="検索 — 「先週の請求書」もAIで"
+          className="h-8 w-full rounded-[4px] border border-line bg-white pl-8 pr-[70px] text-[11.5px] text-ink outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-400"
         />
-        <span className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 text-[9px] uppercase tracking-[0.1em] text-zinc-300 sm:block">
-          /
+        <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+          {query.trim() ? (
+            <button
+              type="button"
+              onClick={submitAi}
+              aria-label="AI検索"
+              title="自然言語でAI検索"
+              className="flex h-6 items-center gap-1 rounded-[3px] border border-line bg-white px-1.5 text-[9px] text-zinc-500 transition-colors hover:bg-selected hover:text-ink"
+            >
+              <Sparkles size={10} strokeWidth={1.5} />
+              AI
+            </button>
+          ) : (
+            <span className="pointer-events-none pr-1 text-[9px] uppercase tracking-[0.1em] text-zinc-300">
+              /
+            </span>
+          )}
         </span>
       </form>
 
       <div className="ml-auto flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={toggleAi}
+          aria-label="Sena AI"
+          aria-pressed={aiOpen}
+          title="Sena AI"
+          className={cn(
+            "flex h-8 items-center gap-1.5 rounded-[3px] px-2 text-[10.5px] transition-colors",
+            aiOpen
+              ? "bg-selected text-ink"
+              : "text-zinc-500 hover:bg-selected hover:text-ink",
+          )}
+        >
+          <Sparkles size={14} strokeWidth={1.5} />
+          <span className="hidden sm:inline">AI</span>
+        </button>
+
         <Link
           href="/settings"
           aria-label="設定"

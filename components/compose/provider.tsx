@@ -77,7 +77,7 @@ export function ComposerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const openReply = useCallback(
-    (email: EmailRecord) => {
+    (email: EmailRecord, options?: { text?: string }) => {
       const mailboxSettings = settings.mailboxes.find(
         (entry) => entry.address === email.mailbox,
       );
@@ -88,7 +88,28 @@ export function ComposerProvider({ children }: { children: React.ReactNode }) {
         from,
         to: email.from.address,
         subject: replySubject(email.subject),
-        text: quoteText(email),
+        text: options?.text ?? quoteText(email),
+        threadId: email.threadId,
+        inReplyTo: email.messageId,
+        references: email.messageId ? [...email.references, email.messageId].slice(-50) : email.references,
+      });
+    },
+    [fallbackFrom, open, settings.mailboxes],
+  );
+
+  const openAiReply = useCallback(
+    (email: EmailRecord, text: string) => {
+      const mailboxSettings = settings.mailboxes.find(
+        (entry) => entry.address === email.mailbox,
+      );
+      const from =
+        mailboxSettings && modeCanSend(mailboxSettings.mode) ? email.mailbox : fallbackFrom;
+      open({
+        mode: "reply",
+        from,
+        to: email.from.address,
+        subject: replySubject(email.subject),
+        text,
         threadId: email.threadId,
         inReplyTo: email.messageId,
         references: email.messageId ? [...email.references, email.messageId].slice(-50) : email.references,
@@ -146,11 +167,12 @@ export function ComposerProvider({ children }: { children: React.ReactNode }) {
       isOpen: state.open,
       openNew,
       openReply,
+      openAiReply,
       openNoreplyClose,
       openDraft,
       close,
     }),
-    [state.open, openNew, openReply, openNoreplyClose, openDraft, close],
+    [state.open, openNew, openReply, openAiReply, openNoreplyClose, openDraft, close],
   );
 
   return (

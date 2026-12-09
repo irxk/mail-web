@@ -22,6 +22,7 @@ import { formatAddress, getMailbox } from "@/config/mailboxes";
 import type { EmailRecord, FolderView } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { formatBytes, formatDateTime, folderLabel } from "@/lib/format";
+import { AiAssist } from "@/components/mail/ai-assist";
 
 interface MailDetailProps {
   email: EmailRecord;
@@ -198,6 +199,8 @@ export function MailDetail({
             </div>
           </div>
         ) : null}
+
+        <AiAssist email={latest} thread={messages} />
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

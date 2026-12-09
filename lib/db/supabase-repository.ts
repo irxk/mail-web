@@ -1,10 +1,12 @@
 import { getSupabaseAdmin } from "@/lib/supabase/client";
 import type {
+  AiSearchPlan,
   AttachmentMeta,
   AuditLogEntry,
   AuthResults,
   CleanupCandidate,
   CleanupQuery,
+  EmailAiInsight,
   EmailRecord,
   EmailSummary,
   FilterRule,
@@ -283,6 +285,44 @@ function auditFromRow(row: Row): AuditLogEntry {
   };
 }
 
+function insightFromRow(row: Row): EmailAiInsight {
+  return {
+    emailId: str(row.email_id),
+    summary: str(row.summary),
+    keyPoints: parseTags(row.key_points),
+    tags: parseTags(row.tags),
+    category: str(row.category, "other") as EmailAiInsight["category"],
+    priority: str(row.priority, "normal") as EmailAiInsight["priority"],
+    language: str(row.language, "ja"),
+    spamVerdict: str(row.spam_verdict, "clean") as EmailAiInsight["spamVerdict"],
+    spamConfidence: num(row.spam_confidence),
+    spamReasons: parseTags(row.spam_reasons),
+    attachmentSummary: nullableStr(row.attachment_summary),
+    model: str(row.model),
+    createdAt: iso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: iso(row.updated_at) ?? new Date().toISOString(),
+  };
+}
+
+function insightToRow(insight: EmailAiInsight): Row {
+  return {
+    email_id: insight.emailId,
+    summary: insight.summary,
+    key_points: insight.keyPoints,
+    tags: insight.tags,
+    category: insight.category,
+    priority: insight.priority,
+    language: insight.language,
+    spam_verdict: insight.spamVerdict,
+    spam_confidence: insight.spamConfidence,
+    spam_reasons: insight.spamReasons,
+    attachment_summary: insight.attachmentSummary,
+    model: insight.model,
+    created_at: insight.createdAt,
+    updated_at: insight.updatedAt,
+  };
+}
+
 function createRepository(): Repository {
   const db = () => getSupabaseAdmin();
   // null = untried, false = RPC not installed yet (retry once a minute)
@@ -326,6 +366,47 @@ function createRepository(): Repository {
         items: ((data ?? []) as unknown as Row[]).map(toSummary),
         total: count ?? 0,
       };
+    },
+
+    async searchEmails(plan) {
+      let request = db()
+        .from("emails")
+        .select(SUMMARY_COLUMNS)
+        .order("received_at", { ascending: false })
+        .limit(Math.min(100, Math.max(1, plan.limit)));
+
+      if (plan.folder === "starred") {
+        request = request.eq("is_starred", true).neq("folder", "trash");
+      } else {
+        request = request.eq("folder", plan.folder);
+      }
+      if (plan.mailbox) request = request.eq("mailbox", plan.mailbox.toLowerCase());
+      if (plan.unreadOnly) request = request.eq("is_read", false);
+      if (plan.starredOnly) request = request.eq("is_starred", true);
+      if (plan.dateFrom) request = request.gte("received_at", plan.dateFrom);
+      if (plan.dateTo) request = request.lte("received_at", plan.dateTo);
+
+      const keywords = sanitizeSearchTerm(plan.keywords);
+      if (keywords) {
+        request = request.or(
+          `subject.ilike.%${keywords}%,snippet.ilike.%${keywords}%,text_body.ilike.%${keywords}%,from_address.ilike.%${keywords}%,from_name.ilike.%${keywords}%`,
+        );
+      }
+      if (plan.subject) {
+        request = request.ilike("subject", `%${sanitizeSearchTerm(plan.subject)}%`);
+      }
+      if (plan.from) {
+        const sender = sanitizeSearchTerm(plan.from);
+        request = request.or(`from_address.ilike.%${sender}%,from_name.ilike.%${sender}%`);
+      }
+
+      const { data, error } = await request;
+      if (error) throw new Error(`searchEmails: ${error.message}`);
+      let items = ((data ?? []) as unknown as Row[]).map(toSummary);
+      if (plan.hasAttachment) {
+        items = items.filter((item) => item.hasAttachments);
+      }
+      return { items: items.slice(0, plan.limit), total: items.length };
     },
 
     async getEmail(id) {
@@ -406,6 +487,31 @@ function createRepository(): Repository {
         .maybeSingle();
       if (error) return null;
       return data ? str((data as Row).thread_id, "") || null : null;
+    },
+
+    async getEmailAi(emailId) {
+      const { data, error } = await db()
+        .from("email_ai")
+        .select("*")
+        .eq("email_id", emailId)
+        .maybeSingle();
+      if (error) {
+        // The AI table is optional: the app works before supabase/ai.sql is run.
+        if (!["42P01", "PGRST205", "PGRST204"].includes(error.code ?? "")) {
+          console.warn("[ai] getEmailAi failed", error.message);
+        }
+        return null;
+      }
+      return data ? insightFromRow(data as Row) : null;
+    },
+
+    async saveEmailAi(insight) {
+      const { error } = await db()
+        .from("email_ai")
+        .upsert(insightToRow(insight), { onConflict: "email_id" });
+      if (error && !["42P01", "PGRST205", "PGRST204"].includes(error.code ?? "")) {
+        console.warn("[ai] saveEmailAi failed", error.message);
+      }
     },
 
     async getCounts() {
