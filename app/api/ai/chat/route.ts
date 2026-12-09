@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 import { loadAppSettings } from "@/lib/settings/load";
 import { aiModel, isAiConfigured, isQuotaError } from "@/lib/ai/model";
-import { reserveAiCall, markAiQuotaExceeded } from "@/lib/ai/usage";
+import { reserveAiCall, markAiQuotaExceeded, addAiUsage } from "@/lib/ai/usage";
 import { buildSystemPrompt } from "@/lib/ai/prompts";
 import { contextBlock } from "@/lib/ai/insight";
 import { createMailTools } from "@/lib/ai/tools";
@@ -72,6 +72,13 @@ export async function POST(request: Request) {
         mailbox: body.context?.mailbox ?? currentEmail?.mailbox ?? null,
       }),
       stopWhen: stepCountIs(7),
+      onStepFinish: async (step) => {
+        // The first model call was already reserved above. Tool loops make
+        // additional calls; count them so the free daily quota stays honest.
+        if (step.stepNumber > 0) {
+          await addAiUsage("interactive", 1);
+        }
+      },
       onError: async ({ error }) => {
         if (isQuotaError(error)) await markAiQuotaExceeded();
         console.error("[ai] chat stream failed", error);

@@ -27,7 +27,9 @@ function isoDate(value: string | null, endOfDay: boolean): string | null {
   const raw = value.trim();
   if (!raw) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    return `${raw}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`;
+    const jst = `${raw}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}+09:00`;
+    const parsed = new Date(jst);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
   }
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();

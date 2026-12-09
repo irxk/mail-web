@@ -103,6 +103,15 @@ export async function recordAiTokens(
   await saveUsage(usage);
 }
 
+/** Extra model calls made by a multi-step tool loop. */
+export async function addAiUsage(kind: AiCallKind, amount = 1): Promise<void> {
+  if (amount <= 0) return;
+  const usage = await loadAiUsage();
+  if (kind === "background") usage.background += amount;
+  else usage.interactive += amount;
+  await saveUsage(usage);
+}
+
 export async function markAiQuotaExceeded(): Promise<void> {
   const usage = await loadAiUsage();
   usage.quotaExceededAt = new Date().toISOString();
