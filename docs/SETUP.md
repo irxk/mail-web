@@ -258,13 +258,14 @@ Defaults in `wrangler.toml`:
 4. Add the domain `mail.senaf.me` in **Settings → Domains** and create the CNAME
    Vercel asks for in Cloudflare DNS (set it to **DNS only**, grey cloud, so
    Vercel can issue TLS).
-5. アプリのページと主要 API は **Edge Runtime** で動きます。Vercel の
-   Edge Functions は最寄りの PoP（日本なら `hnd1`）で実行されるため、
-   Supabase が東京 (`ap-northeast-1`) にあれば DB 往復は約 10ms です。
-   `vercel.json` の Function Region 設定は不要です。Supabase を別リージョン
-   に置く場合も、ユーザーに近い場所なら同じ考え方で高速に動きます。
-   （Node.js ランタイムのままのルート: 送信・書き出し・受信 Webhook・Cron。
-   これらは頻繁な画面遷移には関与しません。）
+5. `vercel.json` の `regions` で関数を **東京 (`hnd1`)** に固定しています。
+   Supabase が `ap-northeast-1` にあるため、DB 往復は約 10ms になります。
+   Hobby プランは 1 リージョンのみ選択可能です。**`nrt1` は Vercel の
+   リージョンコードではない**ため、指定するとデプロイが設定検証で即失敗
+   します（Vercel の東京は `hnd1`）。Supabase を別リージョンに置く場合は
+   同じ値ではなく、そのリージョンに合わせてください。
+   ダッシュボードの Function Region を変更する場合も、必ず 1 つだけ選択して
+   ください（2つ以上だと Hobby ではデプロイが拒否されます）。
 6. Deploy.
 
 ### Cron

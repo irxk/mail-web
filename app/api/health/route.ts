@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isDatabaseConfigured, isDemoMode } from "@/lib/db";
 import { getAllowedEmails, isAuthConfigured } from "@/lib/auth/allowlist";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Public liveness probe. Never returns secrets. */

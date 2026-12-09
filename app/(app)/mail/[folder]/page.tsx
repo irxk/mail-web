@@ -7,7 +7,7 @@ import { folderLabel } from "@/lib/format";
 import { loadAppSettings } from "@/lib/settings/load";
 import type { FolderView } from "@/lib/types";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 const FOLDERS: FolderView[] = ["inbox", "starred", "sent", "drafts", "spam", "trash"];
 

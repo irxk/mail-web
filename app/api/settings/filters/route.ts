@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 import { filterRuleInputSchema } from "@/lib/settings/schema";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {

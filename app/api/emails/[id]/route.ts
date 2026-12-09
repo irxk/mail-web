@@ -6,7 +6,7 @@ import { saveSettingsSection, loadAppSettings } from "@/lib/settings/load";
 import { emailActionSchema } from "@/lib/settings/schema";
 import type { EmailRecord } from "@/lib/types";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 interface RouteContext {

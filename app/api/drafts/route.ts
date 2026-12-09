@@ -8,7 +8,7 @@ import { draftSchema } from "@/lib/settings/schema";
 import { newId, nowIso, snippetFrom, textToHtml } from "@/lib/utils";
 import type { EmailRecord } from "@/lib/types";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Create or update a draft. Autosave calls this with the returned id. */

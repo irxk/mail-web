@@ -4,7 +4,7 @@ import { requireApiUser } from "@/lib/auth/guard";
 import { getRepository } from "@/lib/db";
 import { filterRulePatchSchema } from "@/lib/settings/schema";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 interface RouteContext {
