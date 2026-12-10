@@ -28,10 +28,20 @@ export async function GET() {
       prompt: "Return summary 'probe' and tags ['ai'].",
       maxRetries: 0,
     });
+    const background = await generateObject({
+      model: aiModel(settings.ai, "background"),
+      schema: z.object({
+        summary: z.string(),
+        tags: z.array(z.string()),
+      }),
+      prompt: "Return summary 'probe' and tags ['ai'].",
+      maxRetries: 0,
+    });
     return Response.json({
       ok: true,
       text: text.text,
       object: object.object,
+      background: background.object,
       model: settings.ai.model,
     });
   } catch (error) {
