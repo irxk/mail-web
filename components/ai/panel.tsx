@@ -1,9 +1,16 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Check,
+  HelpCircle,
   Languages,
   Loader2,
   PenLine,
@@ -39,6 +46,11 @@ const TOOL_LABELS: Record<string, string> = {
   summarizeAttachments: "添付を要約",
   createReplyDraft: "返信下書きを作成",
   createDraft: "下書きを作成",
+  sendEmail: "メールを送信",
+  trashEmail: "ゴミ箱へ移動",
+  reportSpam: "迷惑メールとして報告",
+  deleteEmail: "完全に削除",
+  askQuestion: "確認",
   updateEmail: "メールを更新",
   getCounts: "件数を確認",
   createFilterRule: "フィルタを作成",
@@ -71,7 +83,20 @@ export function AiPanel() {
     [context.emailId, context.folder, context.mailbox],
   );
 
-  const { messages, sendMessage, status: chatStatus, error, stop } = useChat({ transport });
+  const {
+    messages,
+    sendMessage,
+    status: chatStatus,
+    error,
+    stop,
+    addToolApprovalResponse,
+    addToolOutput,
+  } = useChat({
+    transport,
+    sendAutomaticallyWhen: ({ messages }) =>
+      lastAssistantMessageIsCompleteWithApprovalResponses({ messages }) ||
+      lastAssistantMessageIsCompleteWithToolCalls({ messages }),
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -105,15 +130,49 @@ export function AiPanel() {
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages]);
 
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [input, open]);
+
   const busy = chatStatus === "streaming" || chatStatus === "submitted";
   const notConfigured = status ? !status.configured || !status.enabled : false;
   const quotaLeft = status ? Math.max(0, status.dailyLimit - status.usage.interactive) : null;
+  const pendingActions = messages.reduce((count, message) => {
+    return (
+      count +
+      message.parts.filter((part) => {
+        if (!part.type.startsWith("tool-")) return false;
+        const state = (part as unknown as { state?: string }).state;
+        return state === "approval-requested" || (part.type === "tool-askQuestion" && state === "input-available");
+      }).length
+    );
+  }, 0);
 
   function send(text: string) {
     const value = text.trim();
     if (!value || busy) return;
     setInput("");
     void sendMessage({ text: value });
+  }
+
+  function approve(approvalId: string, approved: boolean) {
+    void addToolApprovalResponse({
+      id: approvalId,
+      approved,
+      reason: approved ? "ユーザーが承認しました" : "ユーザーが拒否しました",
+    });
+  }
+
+  function answerQuestion(toolCallId: string, answer: string) {
+    void addToolOutput({
+      state: "output-available",
+      tool: "askQuestion",
+      toolCallId,
+      output: { answer },
+    });
   }
 
   function quick(prompt: string) {
@@ -194,7 +253,7 @@ export function AiPanel() {
                   メールの仕事を任せてください
                 </h2>
                 <p className="mt-1.5 text-[11px] leading-5 text-muted">
-                  検索・要約・返信下書き・仕分け・翻訳まで、実際のメールを読んで実行します。送信は行いません。
+                  検索・要約・返信下書き・仕分け・翻訳まで、実際のメールを読んで実行します。送信は必ず承認制です。
                 </p>
                 <div className="mt-5 flex flex-wrap gap-1.5">
                   {context.emailId ? (
@@ -204,6 +263,9 @@ export function AiPanel() {
                       </QuickAction>
                       <QuickAction icon={PenLine} onClick={() => quick("このメールへの返信下書きを作成して。宛先は差出人、件名は Re: のまま。")}>
                         返信案
+                      </QuickAction>
+                      <QuickAction icon={Send} onClick={() => quick("このメールへの返信を作成し、sendEmail で送信してください。送信前に必ず承認を求めてください。")}>
+                        返信を送信
                       </QuickAction>
                       <QuickAction icon={ShieldAlert} onClick={() => quick("このメールが迷惑メールかフィッシングかを判定して。根拠も示して。")}>
                         迷惑判定
@@ -216,9 +278,14 @@ export function AiPanel() {
                       </QuickAction>
                     </>
                   ) : (
-                    <QuickAction icon={Search} onClick={() => quick("未返信の問い合わせメールを探して。")}>
-                      未返信を検索
-                    </QuickAction>
+                    <>
+                      <QuickAction icon={Search} onClick={() => quick("未返信の問い合わせメールを探して。")}>
+                        未返信を検索
+                      </QuickAction>
+                      <QuickAction icon={Send} onClick={() => quick("新しいメールを送りたいです。まず askQuestion で宛先・件名・本文の希望を確認して、内容を提示してから sendEmail で承認を求めてください。")}>
+                        メールを送る
+                      </QuickAction>
+                    </>
                   )}
                   <QuickAction icon={Search} onClick={() => quick("先週届いた請求書・領収書を検索して。")}>
                     請求書を検索
@@ -228,7 +295,13 @@ export function AiPanel() {
             ) : (
               <div className="space-y-5">
                 {messages.map((message) => (
-                  <Message key={message.id} message={message} onOpenReply={openReply} />
+                  <Message
+                    key={message.id}
+                    message={message}
+                    onOpenReply={openReply}
+                    onApproval={approve}
+                    onAnswer={answerQuestion}
+                  />
                 ))}
                 {busy ? (
                   <p className="flex items-center gap-2 text-[10px] text-zinc-400">
@@ -246,6 +319,15 @@ export function AiPanel() {
             </div>
           ) : null}
 
+          {pendingActions > 0 ? (
+            <div className="shrink-0 border-t border-line bg-white px-4 py-2 text-[10px] leading-4 text-zinc-500">
+              <span className="mr-1 rounded-[2px] border border-ink px-1 py-[1px] text-[8px] uppercase tracking-[0.08em] text-ink">
+                action
+              </span>
+              確認待ちが {pendingActions} 件あります。上のカードを承認または却下してください。
+            </div>
+          ) : null}
+
           <div className="shrink-0 border-t border-line px-3 py-3">
             <div className="flex items-end gap-2 rounded-[5px] border border-line px-2.5 py-2 focus-within:border-zinc-400">
               <textarea
@@ -253,7 +335,12 @@ export function AiPanel() {
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
+                  if (
+                    event.key === "Enter" &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing &&
+                    event.keyCode !== 229
+                  ) {
                     event.preventDefault();
                     send(input);
                   }
@@ -262,7 +349,7 @@ export function AiPanel() {
                 placeholder={notConfigured ? "AI の設定待ちです" : "Sena AI に依頼…"}
                 disabled={notConfigured}
                 aria-label="Sena AI へのメッセージ"
-                className="max-h-32 min-h-[22px] flex-1 resize-none bg-transparent text-[12px] leading-5 outline-none placeholder:text-zinc-400 disabled:opacity-60"
+                className="max-h-32 min-h-[22px] flex-1 resize-none overflow-y-auto whitespace-pre-wrap bg-transparent text-[12px] leading-5 outline-none placeholder:text-zinc-400 disabled:opacity-60"
               />
               {busy ? (
                 <button
@@ -286,7 +373,7 @@ export function AiPanel() {
               )}
             </div>
             <div className="mt-1.5 flex items-center justify-between text-[9px] text-zinc-400">
-              <span>下書きのみ · 送信は承認制</span>
+              <span>Enterで送信 · Shift+Enterで改行 · 送信は承認制</span>
               {quotaLeft !== null ? (
                 <span className="tabular-nums">
                   今日 {quotaLeft} / {status?.dailyLimit}
@@ -303,9 +390,13 @@ export function AiPanel() {
 function Message({
   message,
   onOpenReply,
+  onApproval,
+  onAnswer,
 }: {
   message: UIMessage;
   onOpenReply: (text: string) => void;
+  onApproval: (approvalId: string, approved: boolean) => void;
+  onAnswer: (toolCallId: string, answer: string) => void;
 }) {
   const isUser = message.role === "user";
   const replyText = extractReply(message);
@@ -317,35 +408,46 @@ function Message({
       </span>
       <div
         className={cn(
-          "max-w-full whitespace-pre-wrap break-words text-[12px] leading-6",
+          "max-w-full break-words text-[12px] leading-6",
           isUser
             ? "rounded-[5px] border border-line bg-hover px-3 py-2 text-ink"
-            : "text-zinc-700",
+            : "w-full space-y-1.5 text-zinc-700",
         )}
       >
         {message.parts.map((part, index) => {
           if (part.type === "text") {
-            return <span key={`${message.id}-${index}`}>{part.text}</span>;
-          }
-          if (part.type.startsWith("tool-")) {
-            const name = toolName(part);
-            const state = (part as unknown as { state?: string }).state;
             return (
-              <span
+              <p
                 key={`${message.id}-${index}`}
-                className="my-1 flex items-center gap-1.5 text-[10px] text-zinc-400"
+                className="whitespace-pre-wrap text-[12px] leading-6"
               >
-                <Loader2
-                  size={10}
-                  strokeWidth={1.5}
-                  className={state === "output-available" ? "opacity-0" : "animate-spin"}
-                />
-                {TOOL_LABELS[name] ?? `ツール: ${name}`}
-                {state === "output-available" ? " · 完了" : " · 実行中"}
-              </span>
+                {part.text}
+              </p>
             );
           }
-          return null;
+          if (!part.type.startsWith("tool-")) return null;
+          const tool = part as unknown as ToolPartView;
+          const name = toolName(part);
+
+          if (tool.state === "approval-requested") {
+            return (
+              <ApprovalCard
+                key={`${message.id}-${index}`}
+                part={tool}
+                onApproval={onApproval}
+              />
+            );
+          }
+          if (name === "askQuestion" && tool.state === "input-available") {
+            return (
+              <QuestionCard
+                key={`${message.id}-${index}`}
+                part={tool}
+                onAnswer={onAnswer}
+              />
+            );
+          }
+          return <ToolLine key={`${message.id}-${index}`} part={tool} name={name} />;
         })}
       </div>
       {replyText ? (
@@ -360,6 +462,246 @@ function Message({
       ) : null}
     </div>
   );
+}
+
+interface ToolPartView {
+  type: string;
+  state?:
+    | "input-streaming"
+    | "input-available"
+    | "approval-requested"
+    | "approval-responded"
+    | "output-available"
+    | "output-error"
+    | "output-denied";
+  toolCallId?: string;
+  input?: Record<string, unknown>;
+  output?: Record<string, unknown>;
+  errorText?: string;
+  approval?: { id?: string; approved?: boolean; reason?: string; requestReason?: string };
+}
+
+function ToolLine({ part, name }: { part: ToolPartView; name: string }) {
+  const done = part.state === "output-available";
+  const denied = part.state === "output-denied";
+  const failed = part.state === "output-error";
+  const label = TOOL_LABELS[name] ?? `ツール: ${name}`;
+  return (
+    <p className="flex items-start gap-1.5 text-[10px] leading-4 text-zinc-400">
+      {done || denied || failed ? (
+        <Check size={10} strokeWidth={1.5} className="mt-[3px] shrink-0" />
+      ) : (
+        <Loader2 size={10} strokeWidth={1.5} className="mt-[3px] shrink-0 animate-spin" />
+      )}
+      <span>
+        {label}
+        {done ? " · 完了" : denied ? " · 拒否しました" : failed ? " · 失敗" : " · 実行中"}
+        {failed && part.errorText ? ` (${part.errorText.slice(0, 160)})` : ""}
+      </span>
+    </p>
+  );
+}
+
+function ApprovalCard({
+  part,
+  onApproval,
+}: {
+  part: ToolPartView;
+  onApproval: (approvalId: string, approved: boolean) => void;
+}) {
+  const name = toolName(part);
+  const input = part.input ?? {};
+  const approvalId = part.approval?.id;
+  const isSend = name === "sendEmail";
+  const title = TOOL_LABELS[name] ?? name;
+
+  return (
+    <div className="rounded-[5px] border border-ink/25 bg-white">
+      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <ShieldAlert size={12} strokeWidth={1.5} className="shrink-0 text-ink" />
+        <span className="text-[10px] font-medium text-ink">承認が必要</span>
+        <span className="ml-auto shrink-0 text-[8.5px] uppercase tracking-[0.12em] text-zinc-400">
+          {title}
+        </span>
+      </div>
+
+      {isSend ? <SendPreview input={input} /> : <GenericPreview name={name} input={input} />}
+
+      {part.approval?.requestReason ? (
+        <p className="px-3 pb-2 text-[9.5px] leading-4 text-zinc-400">
+          {part.approval.requestReason}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-1.5 border-t border-line px-3 py-2">
+        <button
+          type="button"
+          disabled={!approvalId}
+          onClick={() => approvalId && onApproval(approvalId, true)}
+          className="flex h-7 items-center gap-1.5 rounded-[4px] bg-ink px-2.5 text-[10px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-40"
+        >
+          <Check size={11} strokeWidth={1.5} />
+          {isSend ? "承認して送信" : "承認して実行"}
+        </button>
+        <button
+          type="button"
+          disabled={!approvalId}
+          onClick={() => approvalId && onApproval(approvalId, false)}
+          className="flex h-7 items-center gap-1.5 rounded-[4px] border border-line px-2.5 text-[10px] text-zinc-600 transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
+        >
+          <X size={11} strokeWidth={1.5} />
+          却下
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SendPreview({ input }: { input: Record<string, unknown> }) {
+  const from = valueText(input.from) || "（現在のメールボックス）";
+  const to = valueText(input.to);
+  const cc = valueText(input.cc);
+  const subject = valueText(input.subject);
+  const text = valueText(input.text);
+  return (
+    <div className="space-y-1 px-3 py-2.5">
+      <PreviewRow label="From" value={from} />
+      <PreviewRow label="To" value={to || "(未指定)"} />
+      {cc ? <PreviewRow label="Cc" value={cc} /> : null}
+      <PreviewRow label="件名" value={subject || "(件名なし)"} />
+      <div className="mt-2 border-t border-line pt-2">
+        <p className="text-[8.5px] uppercase tracking-[0.14em] text-zinc-400">body</p>
+        <p className="mt-1 max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-zinc-700">
+          {text || "(本文なし)"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function GenericPreview({
+  name,
+  input,
+}: {
+  name: string;
+  input: Record<string, unknown>;
+}) {
+  const subject = valueText(input.subject);
+  const emailId = valueText(input.emailId);
+  const nameValue = valueText(input.name);
+  return (
+    <div className="space-y-1 px-3 py-2.5">
+      {subject ? <PreviewRow label="件名" value={subject} /> : null}
+      {nameValue ? <PreviewRow label="名前" value={nameValue} /> : null}
+      {emailId && !subject ? <PreviewRow label="メールID" value={emailId} /> : null}
+      {!subject && !nameValue && !emailId ? (
+        <pre className="max-h-44 overflow-y-auto whitespace-pre-wrap break-words text-[10px] leading-4 text-zinc-600">
+          {JSON.stringify(input, null, 2)}
+        </pre>
+      ) : null}
+      {name !== "trashEmail" && name !== "deleteEmail" ? (
+        <p className="pt-1 text-[9.5px] text-zinc-400">
+          この操作を実行してよいか確認してください。
+        </p>
+      ) : (
+        <p className="pt-1 text-[9.5px] text-zinc-400">
+          対象をもう一度確認してください。
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PreviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <p className="flex gap-2 text-[10.5px] leading-5">
+      <span className="w-10 shrink-0 text-[9px] uppercase tracking-[0.1em] text-zinc-400">
+        {label}
+      </span>
+      <span className="min-w-0 flex-1 break-words text-zinc-700">{value}</span>
+    </p>
+  );
+}
+
+function QuestionCard({
+  part,
+  onAnswer,
+}: {
+  part: ToolPartView;
+  onAnswer: (toolCallId: string, answer: string) => void;
+}) {
+  const input = (part.input ?? {}) as {
+    question?: string;
+    options?: string[];
+    allowFreeText?: boolean;
+    context?: string;
+  };
+  const [freeText, setFreeText] = useState("");
+  const toolCallId = part.toolCallId ?? "";
+  const options = Array.isArray(input.options) ? input.options : [];
+
+  return (
+    <div className="rounded-[5px] border border-line bg-white">
+      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <HelpCircle size={12} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+        <span className="text-[10px] font-medium text-ink">確認</span>
+      </div>
+      <div className="px-3 py-2.5">
+        <p className="whitespace-pre-wrap text-[11.5px] leading-5 text-zinc-700">
+          {input.question || "どれにしますか？"}
+        </p>
+        {input.context ? (
+          <p className="mt-1 text-[10px] leading-4 text-zinc-400">{input.context}</p>
+        ) : null}
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              disabled={!toolCallId}
+              onClick={() => onAnswer(toolCallId, option)}
+              className="h-7 rounded-[4px] border border-line bg-white px-2.5 text-[10.5px] text-zinc-600 transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+        {input.allowFreeText ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = freeText.trim();
+              if (!value || !toolCallId) return;
+              onAnswer(toolCallId, value);
+              setFreeText("");
+            }}
+            className="mt-2 flex gap-1.5"
+          >
+            <input
+              value={freeText}
+              onChange={(event) => setFreeText(event.target.value)}
+              placeholder="自由入力"
+              className="h-8 min-w-0 flex-1 rounded-[4px] border border-line px-2 text-[11px] outline-none focus:border-zinc-400"
+            />
+            <button
+              type="submit"
+              disabled={!freeText.trim() || !toolCallId}
+              className="h-8 shrink-0 rounded-[4px] bg-ink px-2.5 text-[10px] text-white disabled:opacity-30"
+            >
+              回答
+            </button>
+          </form>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function valueText(value: unknown): string {
+  if (Array.isArray(value)) return value.map((entry) => String(entry)).join(", ");
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }
 
 function extractReply(message: UIMessage): string | null {

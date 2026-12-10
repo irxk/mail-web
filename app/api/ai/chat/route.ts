@@ -70,7 +70,28 @@ export async function POST(request: Request) {
         settings: settings.ai,
         folder: body.context?.folder ?? currentEmail?.folder ?? null,
         mailbox: body.context?.mailbox ?? currentEmail?.mailbox ?? null,
+        userEmail: guard.user.email,
       }),
+      toolApproval: {
+        sendEmail: {
+          type: "user-approval",
+          reason: "メールを送信します。宛先・件名・本文を確認して承認してください。",
+        },
+        trashEmail: { type: "user-approval", reason: "ゴミ箱へ移動します。" },
+        reportSpam: {
+          type: "user-approval",
+          reason: "迷惑メールへ移動し、送信者をブロックします。",
+        },
+        deleteEmail: {
+          type: "user-approval",
+          reason: "完全に削除します。この操作は取り消せません。",
+        },
+        createFilterRule: {
+          type: "user-approval",
+          reason: "自動振り分けルールを作成します。",
+        },
+      },
+      experimental_toolApprovalSecret: process.env.AUTH_SECRET,
       stopWhen: stepCountIs(7),
       onStepFinish: async (step) => {
         // The first model call was already reserved above. Tool loops make

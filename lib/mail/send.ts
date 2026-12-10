@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { MAIL_DOMAIN, formatAddress, type MailboxConfig } from "@/config/mailboxes";
+import { isDemoMode } from "@/lib/db";
 import type { MailAddress, MailboxSettings } from "@/lib/types";
 import { escapeHtml, newId, textToHtml } from "@/lib/utils";
 
@@ -57,6 +58,9 @@ export async function deliverMessage(input: DeliverInput): Promise<DeliverResult
   if (input.references?.length) headers["References"] = input.references.join(" ");
 
   const apiKey = process.env.RESEND_API_KEY;
+  if (isDemoMode()) {
+    return { messageId, textBody, htmlBody, resendId: null, demo: true };
+  }
   if (!apiKey) {
     // Local development can exercise the full flow without sending real mail.
     // Production must never silently pretend to deliver.

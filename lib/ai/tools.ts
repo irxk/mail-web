@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { formatAddress } from "@/config/mailboxes";
+import { MAILBOXES, formatAddress, getMailbox, modeCanSend } from "@/config/mailboxes";
 import { getRepository } from "@/lib/db";
 import type { AiSettings, EmailRecord, EmailSummary, FolderView } from "@/lib/types";
 import { aiSearch } from "@/lib/ai/search";
@@ -13,7 +13,11 @@ import {
 } from "@/lib/ai/insight";
 import { emailBlock } from "@/lib/ai/prompts";
 import { createDraftRecord } from "@/lib/mail/draft-create";
-import { loadAppSettings } from "@/lib/settings/load";
+import { MailSendError, sendNow } from "@/lib/mail/send-now";
+import { recordAudit } from "@/lib/audit";
+import { rateLimit } from "@/lib/rate-limit";
+import { getMailboxSettings } from "@/lib/settings/defaults";
+import { loadAppSettings, saveSettingsSection } from "@/lib/settings/load";
 import { nowIso } from "@/lib/utils";
 
 function compact(email: EmailRecord | EmailSummary) {
@@ -26,6 +30,7 @@ function compact(email: EmailRecord | EmailSummary) {
     to: email.to.map(formatAddress).join(", "),
     subject: email.subject,
     date: email.receivedAt,
+    messageId: email.messageId,
     isRead: email.isRead,
     isStarred: email.isStarred,
     hasAttachments: "hasAttachments" in email ? email.hasAttachments : email.attachments.length > 0,
@@ -34,10 +39,27 @@ function compact(email: EmailRecord | EmailSummary) {
   };
 }
 
+function resolveSender(
+  context: MailToolContext,
+  settings: Awaited<ReturnType<typeof loadAppSettings>>,
+): string | null {
+  const candidates = [context.mailbox, ...MAILBOXES.map((mailbox) => mailbox.address)];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const config = getMailbox(candidate);
+    const mailboxSettings = getMailboxSettings(settings, candidate);
+    if (config && mailboxSettings && modeCanSend(mailboxSettings.mode)) {
+      return config.address;
+    }
+  }
+  return null;
+}
+
 export interface MailToolContext {
   settings: AiSettings;
   folder?: string | null;
   mailbox?: string | null;
+  userEmail: string;
 }
 
 export function createMailTools(context: MailToolContext) {
@@ -196,43 +218,110 @@ export function createMailTools(context: MailToolContext) {
       },
     }),
 
+    sendEmail: tool({
+      description:
+        "メールを実際に送信する。実行前に必ずユーザーの承認が必要。返信の場合は threadId/inReplyTo/references を渡す。",
+      inputSchema: z.object({
+        from: z.string().trim().email().max(320).describe("送信元。help@senaf.me など必ず明示する"),
+        to: z.array(z.string().trim().email().max(320)).min(1).max(20),
+        cc: z.array(z.string().trim().email().max(320)).max(20).optional(),
+        bcc: z.array(z.string().trim().email().max(320)).max(20).optional(),
+        subject: z.string().min(1).max(998),
+        text: z.string().min(1).max(50000),
+        replyToEmailId: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("返信元のメールID。指定するとスレッド情報を自動で引き継ぐ"),
+        threadId: z.string().max(200).nullable().optional(),
+        inReplyTo: z.string().max(2000).nullable().optional(),
+        references: z.array(z.string().max(2000)).max(100).optional(),
+      }),
+      execute: async (input) => {
+        const limit = rateLimit(`ai:send:${context.userEmail}`, 8, 60_000);
+        if (!limit.ok) return { sent: false, error: "rate_limited" };
+        const settings = await loadAppSettings();
+        const from = input.from?.trim() || resolveSender(context, settings);
+        if (!from) return { sent: false, error: "no_sendable_mailbox" };
+        let threadId = input.threadId ?? null;
+        let inReplyTo = input.inReplyTo ?? null;
+        let references = input.references ?? [];
+        if (input.replyToEmailId) {
+          const original = await repo.getEmail(input.replyToEmailId);
+          if (original) {
+            threadId = threadId || original.threadId;
+            inReplyTo = inReplyTo || original.messageId;
+            if (!references.length) {
+              references = original.messageId
+                ? [...original.references, original.messageId].slice(-50)
+                : original.references;
+            }
+          }
+        }
+        try {
+          const { email, demo } = await sendNow({
+            from,
+            to: input.to,
+            cc: input.cc,
+            bcc: input.bcc,
+            subject: input.subject,
+            text: input.text,
+            threadId,
+            inReplyTo,
+            references,
+          });
+          await recordAudit({
+            type: "mail.sent",
+            actor: context.userEmail,
+            detail: {
+              via: "ai",
+              approved: true,
+              emailId: email.id,
+              from: email.from.address,
+              to: email.to.map((entry) => entry.address),
+              subject: email.subject,
+              demo,
+              resendId: email.resendId,
+            },
+          });
+          return {
+            sent: true,
+            emailId: email.id,
+            from: email.from.address,
+            to: email.to.map((entry) => entry.address),
+            subject: email.subject,
+            demo,
+          };
+        } catch (error) {
+          if (error instanceof MailSendError) {
+            return { sent: false, error: error.code };
+          }
+          throw error;
+        }
+      },
+    }),
+
     updateEmail: tool({
       description:
-        "メールを更新する（既読/スター/タグ/フォルダ移動）。完全削除はできない。迷惑メール判定は folder=spam。",
+        "メールの安全な更新（既読/スター/タグ/受信トレイへ戻す）。ゴミ箱・迷惑メール・完全削除は専用ツールを使う。",
       inputSchema: z.object({
         emailId: z.string().min(1),
         isRead: z.boolean().optional(),
         isStarred: z.boolean().optional(),
-        folder: z.enum(["inbox", "spam", "trash"]).optional(),
+        folder: z.enum(["inbox"]).optional().describe("受信トレイへ戻す場合のみ"),
         addTags: z.array(z.string().max(40)).max(10).optional(),
         removeTags: z.array(z.string().max(40)).max(10).optional(),
       }),
       execute: async ({ emailId, isRead, isStarred, folder, addTags, removeTags }) => {
         const email = await repo.getEmail(emailId);
         if (!email) return { error: "メールが見つかりません" };
-        const settings = await loadAppSettings();
-        const now = nowIso();
         const patch: Partial<EmailRecord> = {};
         if (isRead !== undefined) patch.isRead = isRead;
         if (isStarred !== undefined) patch.isStarred = isStarred;
-        if (folder) {
-          patch.folder = folder;
-          if (folder === "trash") {
-            patch.trashedAt = now;
-            patch.deleteAfter = settings.lifecycle.trashRetentionDays
-              ? new Date(
-                  Date.now() + settings.lifecycle.trashRetentionDays * 24 * 60 * 60 * 1000,
-                ).toISOString()
-              : null;
-          } else {
-            patch.trashedAt = null;
-            patch.deleteAfter = null;
-          }
-          if (folder === "spam") {
-            patch.spamScore = 100;
-            patch.spamReasons = Array.from(new Set([...email.spamReasons, "AIが迷惑メールと判定"]));
-            patch.isRead = true;
-          }
+        if (folder === "inbox") {
+          patch.folder = "inbox";
+          patch.trashedAt = null;
+          patch.deleteAfter = null;
         }
         if (addTags?.length || removeTags?.length) {
           const next = new Set(email.tags);
@@ -243,6 +332,106 @@ export function createMailTools(context: MailToolContext) {
         const updated = await repo.updateEmail(email.id, patch);
         return updated ? compact(updated) : { error: "更新できませんでした" };
       },
+    }),
+
+    trashEmail: tool({
+      description: "メールをゴミ箱へ移動する。実行前にユーザーの承認が必要。",
+      inputSchema: z.object({
+        emailId: z.string().min(1),
+        subject: z.string().max(500).optional().describe("承認画面に表示する件名"),
+      }),
+      execute: async ({ emailId, subject }) => {
+        const email = await repo.getEmail(emailId);
+        if (!email) return { error: "メールが見つかりません" };
+        if (email.folder === "trash") return { moved: false, emailId, note: "すでにゴミ箱にあります" };
+        const settings = await loadAppSettings();
+        const now = nowIso();
+        await repo.updateEmail(email.id, {
+          folder: "trash",
+          trashedAt: now,
+          deleteAfter: settings.lifecycle.trashRetentionDays
+            ? new Date(
+                Date.now() + settings.lifecycle.trashRetentionDays * 24 * 60 * 60 * 1000,
+              ).toISOString()
+            : null,
+        });
+        await recordAudit({
+          type: "mail.deleted",
+          actor: context.userEmail,
+          detail: { via: "ai", approved: true, emailId, subject: subject ?? email.subject, trash: true },
+        });
+        return { moved: true, emailId, subject: subject ?? email.subject };
+      },
+    }),
+
+    reportSpam: tool({
+      description:
+        "メールを迷惑メールへ移動し、送信者をブロックリストへ追加する。実行前にユーザーの承認が必要。",
+      inputSchema: z.object({
+        emailId: z.string().min(1),
+        subject: z.string().max(500).optional().describe("承認画面に表示する件名"),
+      }),
+      execute: async ({ emailId, subject }) => {
+        const email = await repo.getEmail(emailId);
+        if (!email) return { error: "メールが見つかりません" };
+        const settings = await loadAppSettings();
+        const sender = email.from.address.toLowerCase();
+        await repo.updateEmail(email.id, {
+          folder: "spam",
+          trashedAt: null,
+          deleteAfter: null,
+          spamScore: 100,
+          spamReasons: Array.from(new Set([...email.spamReasons, "AIが迷惑メールと報告"])),
+          isRead: true,
+        });
+        await saveSettingsSection("spam", {
+          ...settings.spam,
+          blocklist: Array.from(new Set([...settings.spam.blocklist, sender])),
+          allowlist: settings.spam.allowlist.filter((entry) => entry.toLowerCase() !== sender),
+        });
+        await recordAudit({
+          type: "mail.spam",
+          actor: context.userEmail,
+          detail: { via: "ai", approved: true, emailId, sender, subject: subject ?? email.subject },
+        });
+        return { reported: true, emailId, sender, subject: subject ?? email.subject };
+      },
+    }),
+
+    deleteEmail: tool({
+      description: "メールを完全に削除する。取り消せない。実行前にユーザーの承認が必要。",
+      inputSchema: z.object({
+        emailId: z.string().min(1),
+        subject: z.string().max(500).optional().describe("承認画面に表示する件名"),
+      }),
+      execute: async ({ emailId, subject }) => {
+        const email = await repo.getEmail(emailId);
+        if (!email) return { error: "メールが見つかりません" };
+        await repo.deleteEmails([email.id]);
+        await recordAudit({
+          type: "mail.deleted",
+          actor: context.userEmail,
+          detail: {
+            via: "ai",
+            approved: true,
+            emailId,
+            subject: subject ?? email.subject,
+            permanent: true,
+          },
+        });
+        return { deleted: true, emailId, subject: subject ?? email.subject };
+      },
+    }),
+
+    askQuestion: tool({
+      description:
+        "ユーザーに確認・選択を求める。実行はせず、UIからの回答を待つ。送信先や文体など、曖昧な点を確認するときに使う。",
+      inputSchema: z.object({
+        question: z.string().min(1).max(500),
+        options: z.array(z.string().min(1).max(120)).min(2).max(6),
+        allowFreeText: z.boolean().optional(),
+        context: z.string().max(1000).optional(),
+      }),
     }),
 
     getCounts: tool({

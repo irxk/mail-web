@@ -74,6 +74,12 @@ The assistant uses `gemini-2.5-flash` for interactive work and
 request caps (defaults: 150 interactive / 200 background) and automatically
 pauses when the free quota is exhausted.
 
+Sending is approval-gated: the model can prepare a complete message, but it is
+only delivered after you approve the card in the AI panel. The same applies to
+trash, spam reports, permanent deletion and filter creation. The model can also
+ask multiple-choice questions (`askQuestion`) when a recipient, sender or tone is
+unclear.
+
 ### Optional: verify tables
 
 ```sql
@@ -336,7 +342,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
       translate, tag and create a reply draft
 - [ ] Settings → Sena AI shows `connected`; the daily counters increase
 - [ ] New inbound mail gets an AI summary within a few seconds (background)
-- [ ] AI never sends mail: only drafts appear in **Drafts**
+- [ ] AI can send mail only after the approval card is approved; denying leaves it unsent
 
 ---
 
