@@ -245,6 +245,14 @@ export function AiWorkspace({ initialContext }: { initialContext?: AiUiContext }
         </div>
       </header>
 
+      {status && (!status.configured || !status.enabled) ? (
+        <div className="shrink-0 border-b border-line bg-hover px-4 py-2 text-[10px] leading-4 text-zinc-500 sm:px-6">
+          {status.enabled
+            ? "AI が未設定です。Vercel の GEMINI_API_KEY を Production に追加して再デプロイしてください。"
+            : "AI は設定で無効です。設定 → Sena AI で有効にしてください。"}
+        </div>
+      ) : null}
+
       {!hydrated ? (
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <Loader2 size={16} strokeWidth={1.5} className="animate-spin text-zinc-300" />

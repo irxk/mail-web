@@ -48,17 +48,19 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const term = query.trim();
-    router.push(term ? `${pathname}?q=${encodeURIComponent(term)}` : pathname);
+    const target = pathname.startsWith("/ai") ? "/mail/inbox" : pathname;
+    router.push(term ? `${target}?q=${encodeURIComponent(term)}` : target);
   }
 
   function submitAi() {
     const term = query.trim();
     if (!term) return;
-    const params = new URLSearchParams(window.location.search);
+    const target = pathname.startsWith("/ai") ? "/mail/inbox" : pathname;
+    const params = new URLSearchParams(target === pathname ? window.location.search : "");
     params.set("q", term);
     params.set("ai", "1");
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${target}?${params.toString()}`);
   }
 
   return (
@@ -108,22 +110,24 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       </form>
 
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          onClick={toggleAi}
-          aria-label="Sena AI"
-          aria-pressed={aiOpen}
-          title="Sena AI"
-          className={cn(
-            "flex h-8 items-center gap-1.5 rounded-[3px] px-2 text-[10.5px] transition-colors",
-            aiOpen
-              ? "bg-selected text-ink"
-              : "text-zinc-500 hover:bg-selected hover:text-ink",
-          )}
-        >
-          <Sparkles size={14} strokeWidth={1.5} />
-          <span className="hidden sm:inline">AI</span>
-        </button>
+        {pathname.startsWith("/ai") ? null : (
+          <button
+            type="button"
+            onClick={toggleAi}
+            aria-label="Sena AI"
+            aria-pressed={aiOpen}
+            title="Sena AI"
+            className={cn(
+              "flex h-8 items-center gap-1.5 rounded-[3px] px-2 text-[10.5px] transition-colors",
+              aiOpen
+                ? "bg-selected text-ink"
+                : "text-zinc-500 hover:bg-selected hover:text-ink",
+            )}
+          >
+            <Sparkles size={14} strokeWidth={1.5} />
+            <span className="hidden sm:inline">AI</span>
+          </button>
+        )}
 
         <Link
           href="/settings"
