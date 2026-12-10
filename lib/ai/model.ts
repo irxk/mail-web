@@ -47,7 +47,7 @@ export function aiModel(
 ) {
   const id =
     kind === "background"
-      ? process.env.AI_BACKGROUND_MODEL?.trim() || "gemini-2.5-flash-lite"
+      ? process.env.AI_BACKGROUND_MODEL?.trim() || "gemini-3.5-flash-lite"
       : process.env.AI_MODEL?.trim() || settings.model || "gemini-2.5-flash";
   return googleProvider()(id);
 }
@@ -57,7 +57,7 @@ export function modelId(
   kind: "interactive" | "background" = "interactive",
 ): string {
   return kind === "background"
-    ? process.env.AI_BACKGROUND_MODEL?.trim() || "gemini-2.5-flash-lite"
+    ? process.env.AI_BACKGROUND_MODEL?.trim() || "gemini-3.5-flash-lite"
     : process.env.AI_MODEL?.trim() || settings.model || "gemini-2.5-flash";
 }
 

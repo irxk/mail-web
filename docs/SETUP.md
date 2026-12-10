@@ -70,7 +70,7 @@ RLS on the server only.
 4. Open **Settings → Sena AI** and confirm the status shows `connected`.
 
 The assistant uses `gemini-2.5-flash` for interactive work and
-`gemini-2.5-flash-lite` for background classification. The app enforces daily
+`gemini-3.5-flash-lite` for background classification. The app enforces daily
 request caps (defaults: 150 interactive / 200 background) and automatically
 pauses when the free quota is exhausted.
 
