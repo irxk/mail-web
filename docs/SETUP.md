@@ -80,6 +80,10 @@ trash, spam reports, permanent deletion and filter creation. The model can also
 ask multiple-choice questions (`askQuestion`) when a recipient, sender or tone is
 unclear.
 
+The **AI** item in the sidebar opens `/ai`, a multi-task workspace. Each tab is an
+independent chat with its own context; tabs keep streaming when you switch away.
+Tasks and their last 40 messages are kept in `localStorage` on the device.
+
 ### Optional: verify tables
 
 ```sql

@@ -27,7 +27,7 @@ infrastructure. No mailbox provider, no tracking, no dark mode.
 | Routing | Plus-tags (`info+amazon@`), catch-all (reject / aggregate / spam), ordered filter rules |
 | Lifecycle | 72 h noreply retention (configurable), per-folder retention, manual preview/execute, cron |
 | Settings | Per-mailbox name/mode/signature/autoreply + cooldown, spam weights, UI density, page size, shortcuts |
-| Sena AI | Right-side panel + inline actions: thread/email summary, reply drafts, approval-gated sending, natural-language search, auto tagging/priority, spam & phishing verdicts, translation, PDF/text attachment summaries, style learning |
+| Sena AI | Right-side panel + a multi-task AI workspace (`/ai`): parallel tabs for summaries, reply drafts, approval-gated sending, natural-language search, auto tagging/priority, spam & phishing verdicts, translation, PDF/text attachment summaries, style learning |
 | Data | JSON export and EML-in-ZIP export (max 5,000 messages), audit log for logins/sends/settings/cleanup |
 | Demo | `DEMO_MODE=true` on a local dev server runs the UI on seeded in-memory data; never used in production |
 

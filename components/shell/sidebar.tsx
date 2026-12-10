@@ -10,6 +10,7 @@ import {
   Send,
   Settings,
   ShieldAlert,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -66,6 +67,8 @@ export function Sidebar({
   const { counts, demo, user } = useAppData();
   const { openNew } = useComposer();
   const activeLayoutId = variant === "desktop" ? "nav-active" : "nav-active-mobile";
+  const aiLayoutId = variant === "desktop" ? "ai-active" : "ai-active-mobile";
+  const aiActive = pathname === "/ai" || pathname.startsWith("/ai/");
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
@@ -120,7 +123,37 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav aria-label="フォルダ" className="mt-4 shrink-0 px-2">
+      <div className="shrink-0 px-2 pt-3">
+        <Link
+          href="/ai"
+          onClick={onNavigate}
+          aria-current={aiActive ? "page" : undefined}
+          className={cn(
+            "relative flex h-9 items-center gap-2.5 rounded-[4px] px-2.5 text-[12px] transition-colors duration-150",
+            aiActive ? "text-ink" : "text-zinc-600 hover:bg-hover hover:text-ink",
+          )}
+        >
+          {aiActive ? (
+            <motion.span
+              layoutId={aiLayoutId}
+              className="absolute inset-0 rounded-[4px] bg-selected"
+              transition={{ type: "spring", stiffness: 520, damping: 44 }}
+            />
+          ) : null}
+          <Sparkles
+            size={14}
+            strokeWidth={1.5}
+            className={cn("relative z-10", aiActive ? "text-ink" : "text-zinc-400")}
+            aria-hidden="true"
+          />
+          <span className="relative z-10 flex-1">Sena AI</span>
+          <span className="relative z-10 rounded-[2px] border border-line px-1 py-[1px] text-[8px] uppercase tracking-[0.1em] text-zinc-400">
+            workspace
+          </span>
+        </Link>
+      </div>
+
+      <nav aria-label="フォルダ" className="mt-2 shrink-0 px-2">
         <ul className="space-y-[1px]">
           {FOLDERS.map((folder) => {
             const href = `/mail/${folder.key}`;
