@@ -444,6 +444,28 @@ provider for 30 minutes after a quota error and shows a Japanese notice. You can
 lower the daily caps in **Settings → Sena AI**, wait for the Pacific-time reset,
 or add billing to the Google project.
 
+### Inbound mail bounces with `550 5.1.1 Address does not exist`
+
+Cloudflare Email Routing has no active route for that recipient, so the mail is
+rejected before it reaches the Worker. This is **not** an app error.
+
+1. Cloudflare dashboard → `senaf.me` → **Email → Email Routing → Routes**.
+2. Either add a route for every address in `config/mailboxes.ts`, or enable
+   **Catch-all** → **Send to a Worker** → `sena-mail-inbound`.
+3. Make sure the route is **Enabled** (a disabled catch-all still returns
+   `550 5.1.1`).
+4. If you use plus tags (`help+amazon@senaf.me`), enable
+   **Email Routing → Settings → Subaddressing**.
+5. Confirm `senaf.me` MX points to `route1.mx.cloudflare.net`,
+   `route2.mx.cloudflare.net`, and `route3.mx.cloudflare.net`.
+
+### Inbound mail is accepted but the webhook returns 500
+
+Check the Worker logs (`npx wrangler tail sena-mail-inbound`) and the Vercel
+function logs. A `500` with `require() of ES Module ... htmlparser2` means the
+`sanitize-html` dependency is too new for the Vercel Node runtime; this repo pins
+`sanitize-html@2.17.5` (CommonJS `htmlparser2`) for that reason.
+
 ## 10. Free-tier notes
 
 - **Vercel Hobby**: 1 cron/day; serverless function duration is capped — exports
