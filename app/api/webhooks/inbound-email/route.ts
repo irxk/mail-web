@@ -8,6 +8,7 @@ import { verifyInboundWebhook } from "@/lib/webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const MAX_BODY = 30 * 1024 * 1024;
 
@@ -61,6 +62,27 @@ export async function POST(request: Request) {
 
   try {
     const result = await ingestInboundEmail(parsed.data);
+    if (result.status === "stored" && result.emailId) {
+      const emailId = result.emailId;
+      const hasAiKey = Boolean(
+        process.env.GEMINI_API_KEY ||
+          process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+          process.env.GOOGLE_API_KEY,
+      );
+      if (hasAiKey) {
+        // Imported lazily so a platform/runtime issue with `after` can never
+        // break mail delivery. The email is already stored at this point.
+        try {
+          const { after } = await import("next/server");
+          after(async () => {
+            const { classifyInboundEmail } = await import("@/lib/ai/background");
+            await classifyInboundEmail(emailId);
+          });
+        } catch (error) {
+          console.warn("[webhook] background AI scheduling skipped", error);
+        }
+      }
+    }
     return apiOk({ status: result.status, emailId: result.emailId, folder: result.folder });
   } catch (error) {
     console.error("[webhook] ingest failed", error);
