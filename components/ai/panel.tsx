@@ -574,6 +574,9 @@ function SendPreview({ input }: { input: Record<string, unknown> }) {
         <p className="mt-1 max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-zinc-700">
           {text || "(本文なし)"}
         </p>
+        <p className="mt-1 text-[9px] text-zinc-400">
+          署名・noreply フッターは送信時に自動で付与されます。
+        </p>
       </div>
     </div>
   );
