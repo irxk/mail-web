@@ -1,4 +1,5 @@
-import { generateText } from "ai";
+import { generateObject, generateText } from "ai";
+import { z } from "zod";
 import { aiErrorCode, aiModel, isAiConfigured } from "@/lib/ai/model";
 import { loadAppSettings } from "@/lib/settings/load";
 
@@ -11,19 +12,34 @@ export async function GET() {
   }
   try {
     const settings = await loadAppSettings();
-    const result = await generateText({
-      model: aiModel(settings.ai),
+    const model = aiModel(settings.ai);
+    const text = await generateText({
+      model,
       prompt: "Reply with exactly: OK",
       maxOutputTokens: 10,
       maxRetries: 0,
     });
-    return Response.json({ ok: true, text: result.text, model: settings.ai.model });
+    const object = await generateObject({
+      model,
+      schema: z.object({
+        summary: z.string(),
+        tags: z.array(z.string()),
+      }),
+      prompt: "Return summary 'probe' and tags ['ai'].",
+      maxRetries: 0,
+    });
+    return Response.json({
+      ok: true,
+      text: text.text,
+      object: object.object,
+      model: settings.ai.model,
+    });
   } catch (error) {
     return Response.json(
       {
         ok: false,
         error: aiErrorCode(error),
-        message: error instanceof Error ? error.message.slice(0, 300) : String(error),
+        message: error instanceof Error ? error.message.slice(0, 500) : String(error),
       },
       { status: 500 },
     );
